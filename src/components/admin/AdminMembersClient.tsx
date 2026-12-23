@@ -177,20 +177,22 @@ export function AdminMembersClient({
         </div>
       </div>
 
-      {/* Table */}
-      <div className="surface-card overflow-hidden">
+      {/* Desktop Table (md+) */}
+      <div className="hidden md:block surface-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="app-table">
             <thead>
               <tr>
-                <th>ID Siswa</th>
+                <th className="w-[105px]">ID Siswa</th>
                 <th>Nama Lengkap</th>
                 <th>Email &amp; WA</th>
-                <th>Role</th>
-                <th>Materi Selesai</th>
-                <th>Kelulusan (%)</th>
-                <th>Status Akun</th>
-                <th style={{ textAlign: 'right' }}>Aksi</th>
+                <th className="w-[105px]">Role</th>
+                <th className="w-[115px]">Materi</th>
+                <th className="w-[155px]">Kelulusan</th>
+                <th className="w-[95px]">Status</th>
+                <th className="w-[155px]" style={{ textAlign: 'right' }}>
+                  Aksi
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -216,7 +218,7 @@ export function AdminMembersClient({
 
                   return (
                     <tr key={m.id}>
-                      <td>
+                      <td className="col-nowrap">
                         <code className="text-xs font-bold" style={{ color: 'var(--primary)' }}>
                           {m.userCode}
                         </code>
@@ -238,7 +240,7 @@ export function AdminMembersClient({
                           </a>
                         )}
                       </td>
-                      <td>
+                      <td className="col-nowrap">
                         <select
                           value={m.role}
                           disabled={isSelf}
@@ -256,7 +258,7 @@ export function AdminMembersClient({
                           <option value="Admin">Admin</option>
                         </select>
                       </td>
-                      <td className="whitespace-nowrap text-xs">
+                      <td className="col-nowrap text-xs">
                         {m.materiSelesai}/{m.totalMateri} Materi
                       </td>
                       <td className="min-w-[140px]">
@@ -275,9 +277,9 @@ export function AdminMembersClient({
                           </span>
                         </div>
                       </td>
-                      <td>
+                      <td className="col-nowrap">
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                          className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                             m.status === 'Active'
                               ? 'bg-emerald-500/15 text-emerald-400'
                               : m.status === 'Pending'
@@ -288,7 +290,7 @@ export function AdminMembersClient({
                           {m.status === 'Active' ? 'Aktif' : m.status}
                         </span>
                       </td>
-                      <td style={{ textAlign: 'right' }} className="whitespace-nowrap">
+                      <td style={{ textAlign: 'right' }} className="col-nowrap">
                         {isSelf ? (
                           <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
                             Akun Anda
@@ -335,6 +337,102 @@ export function AdminMembersClient({
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Mobile Cards (< md) */}
+      <div className="md:hidden space-y-3">
+        {loading ? (
+          <div className="surface-card p-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+            Memuat data member...
+          </div>
+        ) : members.length === 0 ? (
+          <div className="surface-card p-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+            Tidak ada member dalam kategori ini.
+          </div>
+        ) : (
+          members.map((m) => {
+            const isSelf = m.id === currentAdminId;
+            return (
+              <div key={m.id} className="surface-card p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-bold text-sm truncate" style={{ color: 'var(--text-main)' }}>
+                      {m.nama}
+                    </div>
+                    <div className="text-xs truncate" style={{ color: 'var(--text-muted)' }}>
+                      {m.email}
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
+                      m.status === 'Active'
+                        ? 'bg-emerald-500/15 text-emerald-400'
+                        : m.status === 'Pending'
+                          ? 'bg-amber-500/15 text-amber-400'
+                          : 'bg-red-500/15 text-red-400'
+                    }`}
+                  >
+                    {m.status === 'Active' ? 'Aktif' : m.status}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-xs">
+                  <div
+                    className="flex-1 h-2 rounded-full overflow-hidden"
+                    style={{ background: 'var(--bg-surface)' }}
+                  >
+                    <div
+                      className="h-full rounded-full"
+                      style={{ width: `${m.persen}%`, background: 'var(--primary)' }}
+                    />
+                  </div>
+                  <span className="font-bold" style={{ color: 'var(--primary)' }}>
+                    {m.materiSelesai}/{m.totalMateri} ({m.persen}%)
+                  </span>
+                </div>
+
+                {!isSelf && (
+                  <div className="flex items-center gap-2 pt-2" style={{ borderTop: '1px solid var(--border-color)' }}>
+                    {m.status === 'Pending' ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void handleUpdate(m.id, { status: 'Active' })}
+                          className="flex-1 min-h-[44px] btn-emerald !py-2 !text-xs !rounded-xl"
+                        >
+                          Setujui
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleUpdate(m.id, { status: 'Rejected' })}
+                          className="flex-1 min-h-[44px] rounded-xl text-xs font-bold bg-red-500/15 text-red-400 border border-red-500/30 cursor-pointer"
+                        >
+                          Tolak
+                        </button>
+                      </>
+                    ) : m.status === 'Active' ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleUpdate(m.id, { status: 'Inactive' })}
+                        className="flex-1 min-h-[44px] btn-outline !py-2 !text-xs !rounded-xl"
+                      >
+                        Nonaktifkan
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void handleUpdate(m.id, { status: 'Active' })}
+                        className="flex-1 min-h-[44px] btn-emerald !py-2 !text-xs !rounded-xl"
+                      >
+                        Aktifkan
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
       </div>
 
       {totalPages > 1 && (

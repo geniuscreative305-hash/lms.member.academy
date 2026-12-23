@@ -86,7 +86,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen flex relative z-[1]" style={{ color: 'var(--text-main)' }}>
+    <div className="min-h-[100dvh] flex relative z-[1]" style={{ color: 'var(--text-main)' }}>
       {/* Mobile Backdrop */}
       {sidebarOpen && (
         <div
@@ -97,7 +97,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
 
       {/* Sidebar */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-[260px] flex flex-col transition-transform duration-200 md:translate-x-0 ${
+        className={`fixed top-0 bottom-0 left-0 z-50 w-[264px] max-w-[84vw] flex flex-col transition-transform duration-200 md:translate-x-0 safe-top safe-bottom ${
           sidebarOpen ? 'translate-x-0 shadow-[10px_0_30px_rgba(0,0,0,0.8)]' : '-translate-x-full'
         }`}
         style={{
@@ -262,20 +262,20 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Wrapper */}
-      <div className="flex-1 flex flex-col min-w-0 md:ml-[260px] min-h-screen">
+      <div className="flex-1 flex flex-col min-w-0 md:ml-[264px] min-h-[100dvh]">
         {/* Top Header */}
         <header
-          className="sticky top-0 z-30 h-[70px] px-4 sm:px-7 flex items-center justify-between gap-3 backdrop-blur-md"
+          className="sticky top-0 z-30 min-h-[64px] sm:min-h-[70px] px-4 sm:px-7 flex items-center justify-between gap-3 backdrop-blur-md safe-top"
           style={{
-            background: isLightTheme ? 'rgba(255,255,255,0.88)' : 'rgba(6, 10, 8, 0.85)',
+            background: isLightTheme ? 'rgba(255,255,255,0.9)' : 'rgba(6, 10, 8, 0.88)',
             borderBottom: '1px solid var(--border-color)',
           }}
         >
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="md:hidden p-2 rounded-lg cursor-pointer"
+              className="md:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl cursor-pointer -ml-2"
               style={{ color: 'var(--text-main)' }}
               aria-label="Buka menu"
             >
@@ -319,7 +319,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={toggleTheme}
-              className="p-2 rounded-lg transition-colors cursor-pointer"
+              className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-xl transition-colors cursor-pointer"
               style={{
                 background: 'var(--bg-card)',
                 border: '1px solid var(--border-color)',
@@ -338,7 +338,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                 void refreshAll().then(() => showToast('Data berhasil disinkronkan!', 'success'));
               }}
               disabled={loadingSync}
-              className="p-2 rounded-lg transition-colors cursor-pointer disabled:opacity-60"
+              className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-xl transition-colors cursor-pointer disabled:opacity-60"
               style={{
                 background: 'var(--bg-card)',
                 border: '1px solid var(--border-color)',
@@ -381,7 +381,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setLogoutModalOpen(true)}
-              className="p-2 rounded-lg transition-colors cursor-pointer hover:text-red-400"
+              className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-xl transition-colors cursor-pointer hover:text-red-400"
               style={{
                 background: 'var(--bg-card)',
                 border: '1px solid var(--border-color)',
@@ -407,8 +407,59 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        {/* Page Content */}
-        <main className="flex-1 w-full max-w-[1440px] mx-auto p-4 sm:p-7">{children}</main>
+        {/* Page Content (dengan bottom clearance untuk Mobile Bottom Nav) */}
+        <main className="flex-1 w-full max-w-[1440px] mx-auto p-4 sm:p-7 pb-24 md:pb-8">
+          {children}
+        </main>
+
+        {/* Mobile Bottom Navigation Bar (Android & iOS One-Handed UX) */}
+        <nav
+          aria-label="Navigasi Mobile"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-30 backdrop-blur-lg safe-bottom"
+          style={{
+            background: isLightTheme ? 'rgba(255,255,255,0.95)' : 'rgba(9, 16, 13, 0.94)',
+            borderTop: '1px solid var(--border-color)',
+          }}
+        >
+          <div className="grid grid-cols-5 h-[60px] px-1">
+            {[
+              { href: '/', label: 'Home', icon: Home },
+              { href: '/dashboard', label: 'Dashboard', icon: BarChart3 },
+              { href: '/modul', label: 'Modul', icon: PlayCircle },
+              { href: '/favorit', label: 'Favorit', icon: Bookmark },
+            ].map((item) => {
+              const Icon = item.icon;
+              const isActive =
+                item.href === '/'
+                  ? pathname === '/'
+                  : item.href === '/modul'
+                    ? pathname.startsWith('/modul') || pathname.startsWith('/learn')
+                    : pathname.startsWith(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="flex flex-col items-center justify-center gap-1 min-h-[48px] text-[10.5px] font-semibold transition-colors"
+                  style={{ color: isActive ? 'var(--primary)' : 'var(--text-muted)' }}
+                >
+                  <Icon className="w-5 h-5" />
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="flex flex-col items-center justify-center gap-1 min-h-[48px] text-[10.5px] font-semibold transition-colors cursor-pointer"
+              style={{
+                color: pathname.startsWith('/admin') ? 'var(--primary)' : 'var(--text-muted)',
+              }}
+            >
+              <Menu className="w-5 h-5" />
+              <span>Menu</span>
+            </button>
+          </div>
+        </nav>
       </div>
 
       <ConfirmModal

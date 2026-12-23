@@ -104,18 +104,18 @@ export function AdminTestimonialsClient({ isDemo }: { isDemo: boolean }) {
         </p>
       </div>
 
-      <div className="surface-card overflow-hidden">
+      <div className="hidden md:block surface-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="app-table">
             <thead>
               <tr>
-                <th>ID</th>
+                <th className="w-[100px]">ID</th>
                 <th>Nama Member</th>
-                <th>Rating</th>
+                <th className="w-[80px]">Rating</th>
                 <th>Ulasan</th>
-                <th>Tanggal</th>
-                <th>Status</th>
-                <th>Aksi Moderasi</th>
+                <th className="w-[105px]">Tanggal</th>
+                <th className="w-[105px]">Status</th>
+                <th className="w-[185px]">Aksi Moderasi</th>
               </tr>
             </thead>
             <tbody>
@@ -134,7 +134,7 @@ export function AdminTestimonialsClient({ isDemo }: { isDemo: boolean }) {
               ) : (
                 list.map((t) => (
                   <tr key={t.id}>
-                    <td>
+                    <td className="col-nowrap">
                       <code className="text-xs font-bold" style={{ color: 'var(--primary)' }}>
                         {t.testimonialCode}
                       </code>
@@ -147,19 +147,19 @@ export function AdminTestimonialsClient({ isDemo }: { isDemo: boolean }) {
                         {t.profesi}
                       </div>
                     </td>
-                    <td>
+                    <td className="col-nowrap">
                       <span className="inline-flex items-center gap-1 font-bold text-amber-400">
                         {t.rating}
                         <Star className="w-3.5 h-3.5" fill="currentColor" />
                       </span>
                     </td>
-                    <td className="max-w-[340px] text-xs" style={{ color: 'var(--text-body)' }}>
+                    <td className="col-wrap max-w-[340px] text-xs" style={{ color: 'var(--text-body)' }}>
                       &ldquo;{t.isi}&rdquo;
                     </td>
-                    <td className="whitespace-nowrap text-xs">{t.tanggal}</td>
-                    <td>
+                    <td className="col-nowrap text-xs">{t.tanggal}</td>
+                    <td className="col-nowrap">
                       <span
-                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                        className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                           t.status === 'Approved'
                             ? 'bg-emerald-500/15 text-emerald-400'
                             : t.status === 'Pending'
@@ -170,7 +170,7 @@ export function AdminTestimonialsClient({ isDemo }: { isDemo: boolean }) {
                         {t.status}
                       </span>
                     </td>
-                    <td className="whitespace-nowrap">
+                    <td className="col-nowrap">
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
@@ -202,6 +202,78 @@ export function AdminTestimonialsClient({ isDemo }: { isDemo: boolean }) {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Mobile Cards (< md) */}
+      <div className="md:hidden space-y-3">
+        {loading ? (
+          <div className="surface-card p-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+            Memuat daftar testimoni...
+          </div>
+        ) : list.length === 0 ? (
+          <div className="surface-card p-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+            Belum ada testimoni masuk.
+          </div>
+        ) : (
+          list.map((t) => (
+            <div key={t.id} className="surface-card p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="font-bold text-sm" style={{ color: 'var(--text-main)' }}>
+                    {t.nama}
+                  </div>
+                  <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    {t.profesi} • {t.tanggal}
+                  </div>
+                </div>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                    t.status === 'Approved'
+                      ? 'bg-emerald-500/15 text-emerald-400'
+                      : t.status === 'Pending'
+                        ? 'bg-amber-500/15 text-amber-400'
+                        : 'bg-red-500/15 text-red-400'
+                  }`}
+                >
+                  {t.status}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1 text-amber-400 text-xs font-bold">
+                {t.rating} <Star className="w-3.5 h-3.5" fill="currentColor" />
+              </div>
+
+              <p className="text-xs leading-relaxed italic" style={{ color: 'var(--text-body)' }}>
+                &ldquo;{t.isi}&rdquo;
+              </p>
+
+              <div className="flex items-center gap-2 pt-2" style={{ borderTop: '1px solid var(--border-color)' }}>
+                <button
+                  type="button"
+                  onClick={() => void handleModerate(t.id, 'Approved')}
+                  className="flex-1 min-h-[44px] btn-emerald !py-2 !text-xs !rounded-xl"
+                >
+                  Setujui
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleModerate(t.id, 'Rejected')}
+                  className="flex-1 min-h-[44px] rounded-xl text-xs font-bold bg-red-500/15 text-red-400 border border-red-500/30 cursor-pointer"
+                >
+                  Tolak
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteTarget(t)}
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-red-500/10 text-red-400 border border-red-500/30 cursor-pointer"
+                  aria-label="Hapus testimoni"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          ))
+        )}
       </div>
 
       <ConfirmModal

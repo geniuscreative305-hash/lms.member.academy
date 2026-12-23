@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { ToastProvider } from '@/components/ui/ToastProvider';
@@ -23,6 +23,12 @@ export const metadata: Metadata = {
     'Platform Learning Management System (LMS) Academy AI Member Hub dengan kurikulum interaktif, rich content, kalender belajar, dan panel administrator.',
 };
 
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -30,7 +36,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="id" className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}>
-      <body className="antialiased min-h-screen">
+      <body className="antialiased min-h-[100dvh]">
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

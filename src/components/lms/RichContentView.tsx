@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Bookmark, Check, Copy, ExternalLink, FileText } from 'lucide-react';
+import { Bookmark, Check, Copy, ExternalLink, FileText, WrapText } from 'lucide-react';
 import { parseRichContentSegments } from '@/lib/richtext';
 import { getMediaFileKind, toDrivePreviewUrl, toYouTubeEmbedUrl } from '@/lib/media';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -130,6 +130,7 @@ function CodeBlockCard({
   const { showToast } = useToast();
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [wrapLines, setWrapLines] = useState(true);
 
   async function handleCopy() {
     try {
@@ -151,7 +152,7 @@ function CodeBlockCard({
 
   return (
     <div className="my-4 rounded-xl overflow-hidden border border-white/10 bg-[#070c0a] shadow-lg">
-      <div className="flex items-center justify-between px-4 py-2.5 bg-[#0d1612] border-b border-white/[0.07] gap-3">
+      <div className="flex flex-wrap items-center justify-between px-4 py-2.5 bg-[#0d1612] border-b border-white/[0.07] gap-2">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-[#FF5F56]" />
@@ -164,6 +165,15 @@ function CodeBlockCard({
         </div>
 
         <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setWrapLines((v) => !v)}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11.5px] font-semibold bg-white/[0.05] hover:bg-[#00DC82]/15 text-slate-300 hover:text-[#00DC82] border border-white/[0.08] transition-colors cursor-pointer"
+            title="Toggle Wrap Baris (ala Notion)"
+          >
+            <WrapText className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{wrapLines ? 'Wrap: On' : 'Wrap: Off'}</span>
+          </button>
           {onSaveSnippet && (
             <button
               type="button"
@@ -185,7 +195,11 @@ function CodeBlockCard({
         </div>
       </div>
 
-      <pre className="p-4 overflow-x-auto text-[12.5px] leading-relaxed font-mono text-emerald-100/95">
+      <pre
+        className={`p-4 overflow-x-auto text-[12.5px] leading-relaxed font-mono text-emerald-100/95 ${
+          wrapLines ? 'whitespace-pre-wrap break-words' : 'whitespace-pre'
+        }`}
+      >
         <code>{code}</code>
       </pre>
     </div>
