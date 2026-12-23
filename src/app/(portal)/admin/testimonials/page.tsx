@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export default async function AdminTestimonialsPage() {
   const auth = await requireActiveAdmin(true);
   if (!auth.ok) {
-    redirect('/');
+    redirect('/home');
   }
 
   return <AdminTestimonialsClient isDemo={Boolean(auth.profile.isDemo)} />;

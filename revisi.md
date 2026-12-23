@@ -1,1 +1,1 @@
-<!-- revisi.md kosong — seluruh revisi v2.2.0 (Layout Desktop/Android/iOS & Notion-Style Split Editor) telah diterapkan dan disinkronkan ke Zona Bawah prd.md -->
+<!-- revisi.md kosong — seluruh revisi v2.3.0 (Optimasi Supabase & Public Branding Landing Page) telah diterapkan dan disinkronkan ke Zona Bawah prd.md -->

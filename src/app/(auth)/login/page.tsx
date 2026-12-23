@@ -1,9 +1,11 @@
 'use client';
 
 import React, { Suspense, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   AlertCircle,
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Eye,
@@ -66,7 +68,7 @@ function LoginPageInner() {
         return;
       }
       showToast(json.message, 'info');
-      router.push('/');
+      router.push('/home');
       router.refresh();
     } catch {
       showToast('Koneksi bermasalah saat membuka Mode Demo.', 'danger');
@@ -103,7 +105,7 @@ function LoginPageInner() {
         `Login berhasil! Selamat datang kembali, ${json.user?.nama || json.user?.username || 'Member'}`,
         'success'
       );
-      router.push('/');
+      router.push('/home');
       router.refresh();
     } catch {
       const msg = 'Terjadi kesalahan jaringan saat menghubungi server.';
@@ -161,7 +163,21 @@ function LoginPageInner() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-5 relative z-[1]">
+    <div className="min-h-[100dvh] flex flex-col items-center justify-center p-5 relative z-[1]">
+      <div className="w-full max-w-[450px] mb-3 flex items-center justify-between">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors"
+          style={{
+            background: 'var(--bg-card)',
+            border: '1px solid var(--border-color)',
+            color: 'var(--text-body)',
+          }}
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Kembali ke Beranda</span>
+        </Link>
+      </div>
       <div className="w-full max-w-[450px] surface-card p-7 sm:p-8 shadow-[0_24px_50px_rgba(0,0,0,0.55)] animate-fade-in">
         <div className="flex flex-col items-center text-center mb-6">
           <BrandLogo subtitle="MEMBER HUB" />

@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { usePortal } from '@/components/lms/PortalContext';
 import { ModulCard } from '@/components/lms/ModulCard';
+import { ModuleGridSkeleton } from '@/components/ui/Skeletons';
 import { isModuleLockedForDemo } from '@/lib/demo';
 
 function ModulCatalogContent() {
@@ -14,6 +15,7 @@ function ModulCatalogContent() {
     catalogModules,
     catalogCategories,
     catalogPagination,
+    catalogLoading,
     favoriteTargetIds,
     fetchCatalog,
     openModule,
@@ -25,6 +27,7 @@ function ModulCatalogContent() {
   const [page, setPage] = useState(1);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isFirstRender = useRef(true);
 
   useEffect(() => {
     if (searchParams.get('focus') === 'search' && inputRef.current) {
@@ -34,15 +37,27 @@ function ModulCatalogContent() {
   }, [searchParams]);
 
   useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      if (
+        catalogModules.length > 0 &&
+        activeCategory === 'Semua Modul' &&
+        searchTerm === '' &&
+        page === 1
+      ) {
+        return;
+      }
+    }
+
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       void fetchCatalog({ category: activeCategory, search: searchTerm, page, limit: 24 });
-    }, 200);
+    }, searchTerm ? 180 : 0);
 
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [activeCategory, searchTerm, page, fetchCatalog]);
+  }, [activeCategory, searchTerm, page, fetchCatalog]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="animate-fade-in space-y-6">
@@ -118,7 +133,9 @@ function ModulCatalogContent() {
         </div>
       </div>
 
-      {catalogModules.length === 0 ? (
+      {catalogLoading && catalogModules.length === 0 ? (
+        <ModuleGridSkeleton count={6} />
+      ) : catalogModules.length === 0 ? (
         <div className="surface-card p-10 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
           Tidak ada modul yang cocok dengan pencarian Anda.
         </div>
@@ -169,7 +186,7 @@ function ModulCatalogContent() {
 
 export default function ModulPage() {
   return (
-    <Suspense fallback={<div className="py-10 text-sm">Memuat katalog modul...</div>}>
+    <Suspense fallback={<ModuleGridSkeleton count={6} />}>
       <ModulCatalogContent />
     </Suspense>
   );

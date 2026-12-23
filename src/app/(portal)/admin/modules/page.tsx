@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export default async function AdminModulesPage() {
   const auth = await requireActiveAdmin(true);
   if (!auth.ok) {
-    redirect('/');
+    redirect('/home');
   }
 
   return <AdminModulesClient isDemo={Boolean(auth.profile.isDemo)} />;

@@ -14,8 +14,10 @@ import {
 } from 'lucide-react';
 import { usePortal } from '@/components/lms/PortalContext';
 import { RichContentView } from '@/components/lms/RichContentView';
+import { LearnPlayerSkeleton } from '@/components/ui/Skeletons';
 import { isModuleLockedForDemo } from '@/lib/demo';
 import { useToast } from '@/components/ui/ToastProvider';
+import type { ModuleWithLessons } from '@/types/lms';
 
 function LearnPlayerInner() {
   const params = useParams<{ moduleId: string }>();
@@ -28,6 +30,7 @@ function LearnPlayerInner() {
     catalogModules,
     favoriteTargetIds,
     fetchCatalog,
+    loadModuleDetail,
     toggleLessonComplete,
     toggleFavorite,
     saveCodeSnippet,
@@ -39,6 +42,8 @@ function LearnPlayerInner() {
 
   const [activeLessonIdx, setActiveLessonIdx] = useState(0);
   const [toggling, setToggling] = useState(false);
+  const [detailedModule, setDetailedModule] = useState<ModuleWithLessons | null>(null);
+  const [loadingContent, setLoadingContent] = useState(false);
 
   // Pastikan katalog termuat saat membuka /learn/[moduleId] langsung
   useEffect(() => {
@@ -52,10 +57,49 @@ function LearnPlayerInner() {
     [catalogModules, moduleId]
   );
 
-  const currentModule = currentModIdx >= 0 ? catalogModules[currentModIdx] : null;
+  const catalogMatch = currentModIdx >= 0 ? catalogModules[currentModIdx] : null;
+  const currentModule =
+    detailedModule && detailedModule.id === moduleId ? detailedModule : catalogMatch;
+
   const isLocked = currentModule
     ? isModuleLockedForDemo(user, currentModule.id, catalogModules)
     : false;
+
+  // Muat konten lengkap (rich_content & content tiap lesson) secara on-demand hanya untuk modul ini
+  useEffect(() => {
+    if (!moduleId || isLocked) return;
+    let cancelled = false;
+    setLoadingContent(true);
+    void loadModuleDetail(moduleId).then((full) => {
+      if (!cancelled && full) {
+        setDetailedModule(full);
+      }
+      if (!cancelled) setLoadingContent(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [moduleId, isLocked, loadModuleDetail]);
+
+  // Sinkronkan status selesai bila user klik toggleLessonComplete
+  useEffect(() => {
+    if (!catalogMatch || !detailedModule || catalogMatch.id !== detailedModule.id) return;
+    const statusMap = new Map(catalogMatch.materiList.map((l) => [l.id, l.selesai]));
+    setDetailedModule((prev) => {
+      if (!prev) return prev;
+      const updated = prev.materiList.map((l) => ({
+        ...l,
+        selesai: statusMap.has(l.id) ? Boolean(statusMap.get(l.id)) : l.selesai,
+      }));
+      const done = updated.filter((l) => l.selesai).length;
+      return {
+        ...prev,
+        materiList: updated,
+        selesaiMateri: done,
+        persenSelesai: updated.length > 0 ? Math.round((done / updated.length) * 100) : 0,
+      };
+    });
+  }, [catalogMatch?.selesaiMateri]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tentukan materi awal (parameter ?lesson=... atau materi belum selesai pertama)
   useEffect(() => {
@@ -72,16 +116,7 @@ function LearnPlayerInner() {
   }, [currentModule?.id, requestedLessonId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!currentModule) {
-    return (
-      <div className="surface-card p-10 text-center space-y-4">
-        <p className="text-sm" style={{ color: 'var(--text-body)' }}>
-          Memuat modul pembelajaran...
-        </p>
-        <button type="button" onClick={() => router.push('/modul')} className="btn-outline !text-xs">
-          Kembali ke Katalog Modul
-        </button>
-      </div>
-    );
+    return <LearnPlayerSkeleton />;
   }
 
   if (isLocked) {
@@ -161,6 +196,10 @@ function LearnPlayerInner() {
       }
     }
   }
+
+  const hasLessonBody = Boolean(
+    activeLesson?.content || activeLesson?.catatan || currentModule.richContent || activeLesson?.urlSumber
+  );
 
   return (
     <div className="animate-fade-in space-y-5">
@@ -244,7 +283,15 @@ function LearnPlayerInner() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Main Lesson Content Card */}
         <div className="lg:col-span-8 surface-card p-5 sm:p-7 space-y-6">
-          {activeLesson ? (
+          {loadingContent && !hasLessonBody ? (
+            <div className="space-y-4 py-2">
+              <div className="skeleton-shimmer h-6 w-2/5 rounded-md" />
+              <div className="skeleton-shimmer h-4 w-full rounded" />
+              <div className="skeleton-shimmer h-4 w-11/12 rounded" />
+              <div className="skeleton-shimmer h-48 w-full rounded-xl" />
+              <div className="skeleton-shimmer h-4 w-4/5 rounded" />
+            </div>
+          ) : activeLesson ? (
             <RichContentView
               content={activeLesson.content || activeLesson.catatan || currentModule.richContent}
               mediaUrl={activeLesson.urlSumber}
@@ -382,13 +429,7 @@ function LearnPlayerInner() {
 
 export default function LearnPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="py-12 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
-          Menyiapkan ruang belajar...
-        </div>
-      }
-    >
+    <Suspense fallback={<LearnPlayerSkeleton />}>
       <LearnPlayerInner />
     </Suspense>
   );

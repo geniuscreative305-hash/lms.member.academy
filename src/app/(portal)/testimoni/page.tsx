@@ -1,12 +1,23 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Plus, Star } from 'lucide-react';
 import { usePortal } from '@/components/lms/PortalContext';
 import { getAvatarUrl } from '@/lib/demo';
 
 export default function TestimoniPage() {
-  const { testimonials, openTestimoniModal } = usePortal();
+  const { testimonials, fetchTestimonials, openTestimoniModal } = usePortal();
+  const [loading, setLoading] = useState(testimonials.length === 0);
+
+  useEffect(() => {
+    let active = true;
+    void fetchTestimonials().finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchTestimonials]);
 
   return (
     <div className="animate-fade-in space-y-6">
@@ -32,7 +43,27 @@ export default function TestimoniPage() {
         </button>
       </div>
 
-      {testimonials.length === 0 ? (
+      {loading && testimonials.length === 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          {Array.from({ length: 3 }).map((_, idx) => (
+            <div key={idx} className="surface-card p-6 space-y-4">
+              <div className="skeleton-shimmer h-4 w-28 rounded" />
+              <div className="space-y-2">
+                <div className="skeleton-shimmer h-3.5 w-full rounded" />
+                <div className="skeleton-shimmer h-3.5 w-11/12 rounded" />
+                <div className="skeleton-shimmer h-3.5 w-3/4 rounded" />
+              </div>
+              <div className="flex items-center gap-3 pt-2">
+                <div className="skeleton-shimmer w-9 h-9 rounded-full" />
+                <div className="space-y-1.5 flex-1">
+                  <div className="skeleton-shimmer h-3.5 w-28 rounded" />
+                  <div className="skeleton-shimmer h-3 w-20 rounded" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : testimonials.length === 0 ? (
         <div className="surface-card border-dashed p-12 text-center space-y-3">
           <div className="text-3xl text-amber-400">★</div>
           <h3 className="text-base font-bold" style={{ color: 'var(--text-main)' }}>

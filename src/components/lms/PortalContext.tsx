@@ -8,6 +8,7 @@ import { isModuleLockedForDemo } from '@/lib/demo';
 import { getJakartaDateString } from '@/lib/media';
 import { useToast } from '@/components/ui/ToastProvider';
 import { TestimoniModal } from '@/components/lms/TestimoniModal';
+import type { PortalBootstrapData } from '@/lib/portal-data';
 import type {
   CatalogResponse,
   DashboardData,
@@ -26,6 +27,7 @@ interface PortalContextValue {
   catalogModules: ModuleWithLessons[];
   catalogCategories: Record<string, number>;
   catalogPagination: { page: number; limit: number; total: number; totalPages: number };
+  catalogLoading: boolean;
   loadingSync: boolean;
   isLightTheme: boolean;
   toggleTheme: () => void;
@@ -36,6 +38,10 @@ interface PortalContextValue {
     limit?: number;
     force?: boolean;
   }) => Promise<CatalogResponse | null>;
+  loadModuleDetail: (
+    moduleId: string,
+    opts?: { includeDraft?: boolean; force?: boolean }
+  ) => Promise<ModuleWithLessons | null>;
   fetchDashboard: (force?: boolean) => Promise<DashboardData | null>;
   fetchFavorites: (force?: boolean) => Promise<FavoriteItem[]>;
   fetchTestimonials: (force?: boolean) => Promise<TestimonialItem[]>;
@@ -63,31 +69,52 @@ const PortalContext = createContext<PortalContextValue | null>(null);
 
 export function PortalProvider({
   initialUser,
+  initialBootstrap,
   children,
 }: {
   initialUser: UserProfile;
+  initialBootstrap?: PortalBootstrapData;
   children: React.ReactNode;
 }) {
   const router = useRouter();
   const { showToast } = useToast();
   const [user] = useState<UserProfile>(initialUser);
-  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
-  const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
+  const [dashboard, setDashboard] = useState<DashboardData | null>(
+    initialBootstrap?.dashboard ?? null
+  );
+  const [favorites, setFavorites] = useState<FavoriteItem[]>(
+    initialBootstrap?.favorites ?? []
+  );
   const [testimonials, setTestimonials] = useState<TestimonialItem[]>([]);
-  const [catalogModules, setCatalogModules] = useState<ModuleWithLessons[]>([]);
-  const [catalogCategories, setCatalogCategories] = useState<Record<string, number>>({
-    'Semua Modul': 0,
-  });
-  const [catalogPagination, setCatalogPagination] = useState({
-    page: 1,
-    limit: 24,
-    total: 0,
-    totalPages: 1,
-  });
+  const [catalogModules, setCatalogModules] = useState<ModuleWithLessons[]>(
+    initialBootstrap?.catalog.data ?? []
+  );
+  const [catalogCategories, setCatalogCategories] = useState<Record<string, number>>(
+    initialBootstrap?.catalog.categories ?? { 'Semua Modul': 0 }
+  );
+  const [catalogPagination, setCatalogPagination] = useState(
+    initialBootstrap?.catalog.pagination ?? {
+      page: 1,
+      limit: 24,
+      total: 0,
+      totalPages: 1,
+    }
+  );
+  const [catalogLoading, setCatalogLoading] = useState(!initialBootstrap);
   const [loadingSync, setLoadingSync] = useState(false);
   const [isLightTheme, setIsLightTheme] = useState(false);
   const [testimoniOpen, setTestimoniOpen] = useState(false);
   const [lockedModalOpen, setLockedModalOpen] = useState(false);
+
+  // Seed SWR cache dengan data bootstrap server agar perpindahan menu/filter langsung 0ms
+  useEffect(() => {
+    appCache.setNamespace(user.isDemo ? `demo:${user.role}` : user.id);
+    if (initialBootstrap) {
+      appCache.set('catalog:Semua Modul::1:24', initialBootstrap.catalog);
+      appCache.set('dashboard:self', initialBootstrap.dashboard);
+      appCache.set('favorites:all', initialBootstrap.favorites);
+    }
+  }, [initialBootstrap, user.id, user.isDemo, user.role]);
 
   // Restore theme preference
   useEffect(() => {
@@ -139,10 +166,12 @@ export function PortalProvider({
           setCatalogModules(cached.data);
           setCatalogCategories(cached.categories);
           setCatalogPagination(cached.pagination);
+          setCatalogLoading(false);
           return cached;
         }
       }
 
+      setCatalogLoading(true);
       try {
         const params = new URLSearchParams({
           category,
@@ -161,6 +190,52 @@ export function PortalProvider({
         }
       } catch (err) {
         console.warn('Gagal memuat katalog:', err);
+      } finally {
+        setCatalogLoading(false);
+      }
+      return null;
+    },
+    []
+  );
+
+  // Memuat isi lengkap 1 modul (termasuk content/prompt materi penuh) secara on-demand + cache
+  const loadModuleDetail = useCallback(
+    async (
+      moduleId: string,
+      opts?: { includeDraft?: boolean; force?: boolean }
+    ): Promise<ModuleWithLessons | null> => {
+      const cacheKey = `module-full:${moduleId}:${opts?.includeDraft ? 'draft' : 'pub'}`;
+      if (!opts?.force) {
+        const cached = appCache.get<ModuleWithLessons>(cacheKey);
+        if (cached) {
+          setCatalogModules((prev) => {
+            const exists = prev.some((m) => m.id === cached.id);
+            if (!exists) return prev;
+            return prev.map((m) => (m.id === cached.id ? cached : m));
+          });
+          return cached;
+        }
+      }
+
+      try {
+        const params = new URLSearchParams({ moduleId, full: 'true' });
+        if (opts?.includeDraft) params.set('includeDraft', 'true');
+        const res = await fetch(`/api/catalog?${params.toString()}`, { cache: 'no-store' });
+        const json = await res.json();
+        if (res.ok && json.success) {
+          const fullMod = (json.module || json.data?.[0]) as ModuleWithLessons | undefined;
+          if (fullMod) {
+            appCache.set(cacheKey, fullMod);
+            setCatalogModules((prev) => {
+              const exists = prev.some((m) => m.id === fullMod.id);
+              if (!exists) return prev;
+              return prev.map((m) => (m.id === fullMod.id ? fullMod : m));
+            });
+            return fullMod;
+          }
+        }
+      } catch (err) {
+        console.warn('Gagal memuat detail modul:', err);
       }
       return null;
     },
@@ -261,14 +336,17 @@ export function PortalProvider({
     }
   }, [fetchCatalog, fetchDashboard, fetchFavorites, fetchTestimonials]);
 
+  // Hanya jalankan fallback fetch jika initialBootstrap tidak tersedia (hindari waterfall redundant!)
   useEffect(() => {
-    void Promise.all([
-      fetchCatalog(),
-      fetchDashboard(),
-      fetchFavorites(),
-      fetchTestimonials(),
-    ]);
-  }, [fetchCatalog, fetchDashboard, fetchFavorites, fetchTestimonials]);
+    if (!initialBootstrap) {
+      void Promise.all([
+        fetchCatalog(),
+        fetchDashboard(),
+        fetchFavorites(),
+        fetchTestimonials(),
+      ]);
+    }
+  }, [initialBootstrap, fetchCatalog, fetchDashboard, fetchFavorites, fetchTestimonials]);
 
   const openModule = useCallback(
     (moduleId: string, lessonId?: string) => {
@@ -285,7 +363,6 @@ export function PortalProvider({
 
   const toggleLessonComplete = useCallback(
     async (moduleId: string, lessonId: string): Promise<boolean> => {
-      // Optimistic local toggle untuk Mode Demo Sandbox
       if (user.isDemo) {
         let nextStatus = true;
         setCatalogModules((prev) =>
@@ -366,6 +443,7 @@ export function PortalProvider({
 
         showToast(json.message, newStatus ? 'success' : 'info');
         appCache.invalidatePrefix('catalog:');
+        appCache.invalidatePrefix(`module-full:${moduleId}`);
         appCache.invalidatePrefix('dashboard:');
         void fetchDashboard(true);
         return newStatus;
@@ -519,10 +597,12 @@ export function PortalProvider({
         catalogModules,
         catalogCategories,
         catalogPagination,
+        catalogLoading,
         loadingSync,
         isLightTheme,
         toggleTheme,
         fetchCatalog,
+        loadModuleDetail,
         fetchDashboard,
         fetchFavorites,
         fetchTestimonials,

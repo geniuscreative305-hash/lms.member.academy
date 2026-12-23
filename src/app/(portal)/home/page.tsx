@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { usePortal } from '@/components/lms/PortalContext';
 import { ModulCard } from '@/components/lms/ModulCard';
+import { ModuleGridSkeleton } from '@/components/ui/Skeletons';
 import { getUnlockedDemoModuleId, isModuleLockedForDemo } from '@/lib/demo';
 
 export default function HomePage() {
@@ -24,6 +25,7 @@ export default function HomePage() {
     catalogModules,
     catalogCategories,
     catalogPagination,
+    catalogLoading,
     favoriteTargetIds,
     fetchCatalog,
     openModule,
@@ -35,17 +37,31 @@ export default function HomePage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isFirstRender = useRef(true);
 
   useEffect(() => {
+    // Skip redundant fetch pada render pertama jika data awal sudah terhidrasi dari server
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      if (
+        catalogModules.length > 0 &&
+        activeCategory === 'Semua Modul' &&
+        searchTerm === '' &&
+        page === 1
+      ) {
+        return;
+      }
+    }
+
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       void fetchCatalog({ category: activeCategory, search: searchTerm, page, limit: 24 });
-    }, 200);
+    }, searchTerm ? 180 : 0);
 
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [activeCategory, searchTerm, page, fetchCatalog]);
+  }, [activeCategory, searchTerm, page, fetchCatalog]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pada Mode Demo, arahkan Highlight Card ke modul kategori Umum yang terbuka
   const highlightedMod = React.useMemo(() => {
@@ -73,7 +89,7 @@ export default function HomePage() {
   }
 
   function handleOpenAdminWhatsApp() {
-    const phone = dashboard?.adminWhatsapp || '6282211427151';
+    const phone = dashboard?.adminWhatsapp || '628138262231';
     const text = encodeURIComponent(
       'Halo Admin Mentor Academy AI, saya ingin konsultasi materi pembelajaran.'
     );
@@ -86,7 +102,7 @@ export default function HomePage() {
 
   return (
     <div className="animate-fade-in space-y-7">
-      {/* Hero Greeting + Progres Belajar Mini Pill (sesuai Aplikasi Asli) */}
+      {/* Hero Greeting + Progres Belajar Mini Pill */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1
@@ -145,7 +161,9 @@ export default function HomePage() {
             <span>•</span>
             <span>Kurikulum Pembelajaran</span>
             <span>•</span>
-            <span>{(highlightedMod?.kategori || dashboard?.nextMateri?.moduleKategori || 'UMUM').toUpperCase()}</span>
+            <span>
+              {(highlightedMod?.kategori || dashboard?.nextMateri?.moduleKategori || 'UMUM').toUpperCase()}
+            </span>
           </div>
 
           <h2
@@ -309,7 +327,9 @@ export default function HomePage() {
           </div>
         </div>
 
-        {catalogModules.length === 0 ? (
+        {catalogLoading && catalogModules.length === 0 ? (
+          <ModuleGridSkeleton count={6} />
+        ) : catalogModules.length === 0 ? (
           <div className="surface-card p-10 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
             Tidak ada modul yang cocok dengan filter atau kata kunci pencarian Anda.
           </div>

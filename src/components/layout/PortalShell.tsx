@@ -27,7 +27,7 @@ import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { useToast } from '@/components/ui/ToastProvider';
 
 const MEMBER_NAV = [
-  { href: '/', label: 'Home', title: 'Kurikulum', icon: Home },
+  { href: '/home', label: 'Home', title: 'Kurikulum', icon: Home },
   { href: '/dashboard', label: 'Dashboard', title: 'Data Belajar', icon: BarChart3 },
   { href: '/modul', label: 'Modul Pembelajaran', title: 'Modul Pembelajaran', icon: PlayCircle },
   { href: '/favorit', label: 'Favorite & Simpan', title: 'Koleksi Favorit', icon: Bookmark },
@@ -58,7 +58,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   const currentTitle = pathname.startsWith('/learn')
     ? 'Modul Pembelajaran'
     : allNav.find((item) =>
-        item.href === '/' ? pathname === '/' : pathname.startsWith(item.href)
+        item.href === '/home' ? pathname === '/home' : pathname.startsWith(item.href)
       )?.title || 'Kurikulum';
 
   useEffect(() => {
@@ -109,7 +109,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
           className="h-[70px] flex items-center justify-between px-5"
           style={{ borderBottom: '1px solid var(--border-color)' }}
         >
-          <Link href="/" onClick={() => setSidebarOpen(false)}>
+          <Link href="/home" onClick={() => setSidebarOpen(false)}>
             <BrandLogo subtitle="MEMBER HUB" />
           </Link>
           <button
@@ -134,8 +134,8 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
           {MEMBER_NAV.map((item) => {
             const Icon = item.icon;
             const isActive =
-              item.href === '/'
-                ? pathname === '/'
+              item.href === '/home'
+                ? pathname === '/home'
                 : item.href === '/modul'
                   ? pathname.startsWith('/modul') || pathname.startsWith('/learn')
                   : pathname.startsWith(item.href);
@@ -423,15 +423,15 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
         >
           <div className="grid grid-cols-5 h-[60px] px-1">
             {[
-              { href: '/', label: 'Home', icon: Home },
+              { href: '/home', label: 'Home', icon: Home },
               { href: '/dashboard', label: 'Dashboard', icon: BarChart3 },
               { href: '/modul', label: 'Modul', icon: PlayCircle },
               { href: '/favorit', label: 'Favorit', icon: Bookmark },
             ].map((item) => {
               const Icon = item.icon;
               const isActive =
-                item.href === '/'
-                  ? pathname === '/'
+                item.href === '/home'
+                  ? pathname === '/home'
                   : item.href === '/modul'
                     ? pathname.startsWith('/modul') || pathname.startsWith('/learn')
                     : pathname.startsWith(item.href);

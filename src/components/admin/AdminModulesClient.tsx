@@ -34,10 +34,11 @@ interface LessonDraft {
 
 export function AdminModulesClient({ isDemo }: { isDemo: boolean }) {
   const { showToast } = useToast();
-  const { refreshAll } = usePortal();
+  const { refreshAll, loadModuleDetail } = usePortal();
 
   const [modules, setModules] = useState<ModuleWithLessons[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingModalDetail, setLoadingModalDetail] = useState(false);
 
   // Full-Workspace Modal Tambah/Edit Modul + Split Editor Materi
   const [modalOpen, setModalOpen] = useState(false);
@@ -106,6 +107,38 @@ export function AdminModulesClient({ isDemo }: { isDemo: boolean }) {
     setModalOpen(true);
   }
 
+  function mapLessonsToDrafts(mod: ModuleWithLessons): LessonDraft[] {
+    return mod.materiList.length > 0
+      ? mod.materiList.map((l) => ({
+          localKey: l.id,
+          id: l.id,
+          judul: l.judul,
+          tipeSumber:
+            l.tipeSumber === 'YouTube'
+              ? 'video'
+              : l.tipeSumber === 'PDF'
+                ? 'pdf'
+                : l.tipeSumber === 'Docx'
+                  ? 'doc'
+                  : l.tipeSumber,
+          durationLabel: l.durationLabel || `${l.durasi} min`,
+          urlSumber: l.urlSumber || '',
+          storagePath: l.storagePath || '',
+          content: l.content || l.catatan || '',
+        }))
+      : [
+          {
+            localKey: `new-${Date.now()}`,
+            judul: '1. Pengenalan Materi',
+            tipeSumber: 'video',
+            durationLabel: '5 min',
+            urlSumber: '',
+            storagePath: '',
+            content: '',
+          },
+        ];
+  }
+
   function openEditModal(mod: ModuleWithLessons) {
     setEditingId(mod.id);
     setMetaExpanded(false);
@@ -117,40 +150,23 @@ export function AdminModulesClient({ isDemo }: { isDemo: boolean }) {
     setCoverImage(mod.coverImage || '');
     setStatus(mod.status);
 
-    const mapped: LessonDraft[] =
-      mod.materiList.length > 0
-        ? mod.materiList.map((l) => ({
-            localKey: l.id,
-            id: l.id,
-            judul: l.judul,
-            tipeSumber:
-              l.tipeSumber === 'YouTube'
-                ? 'video'
-                : l.tipeSumber === 'PDF'
-                  ? 'pdf'
-                  : l.tipeSumber === 'Docx'
-                    ? 'doc'
-                    : l.tipeSumber,
-            durationLabel: l.durationLabel || `${l.durasi} min`,
-            urlSumber: l.urlSumber || '',
-            storagePath: l.storagePath || '',
-            content: l.content || l.catatan || '',
-          }))
-        : [
-            {
-              localKey: `new-${Date.now()}`,
-              judul: '1. Pengenalan Materi',
-              tipeSumber: 'video',
-              durationLabel: '5 min',
-              urlSumber: '',
-              storagePath: '',
-              content: '',
-            },
-          ];
-
+    const mapped = mapLessonsToDrafts(mod);
     setLessons(mapped);
     setActiveLessonKey(mapped[0]?.localKey || '');
     setModalOpen(true);
+
+    // Muat konten penuh (content & catatan) on-demand agar daftar tabel awal tetap ringan & cepat
+    setLoadingModalDetail(true);
+    void loadModuleDetail(mod.id, { includeDraft: true, force: true })
+      .then((fullMod) => {
+        if (!fullMod) return;
+        const hydrated = mapLessonsToDrafts(fullMod);
+        setLessons(hydrated);
+        setActiveLessonKey((prevKey) =>
+          hydrated.some((h) => h.localKey === prevKey) ? prevKey : hydrated[0]?.localKey || ''
+        );
+      })
+      .finally(() => setLoadingModalDetail(false));
   }
 
   function addLessonRow() {
@@ -625,6 +641,17 @@ export function AdminModulesClient({ isDemo }: { isDemo: boolean }) {
                   <span className="hidden sm:inline">Info Modul</span>
                   {metaExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                 </button>
+                {loadingModalDetail && (
+                  <span
+                    className="text-[11px] font-semibold px-2.5 py-1 rounded-full animate-pulse shrink-0"
+                    style={{
+                      background: 'var(--primary-subtle)',
+                      color: 'var(--primary)',
+                    }}
+                  >
+                    Memuat isi materi...
+                  </span>
+                )}
               </div>
 
               <button

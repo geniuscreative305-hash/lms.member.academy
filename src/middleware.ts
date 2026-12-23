@@ -4,12 +4,17 @@ import { getSupabaseAnonKey, getSupabaseUrl, isSupabaseConfigured } from '@/lib/
 import { DEMO_COOKIE_NAME } from '@/lib/demo';
 
 const PUBLIC_PATHS = [
+  '/',
   '/login',
   '/api/auth/login',
   '/api/auth/register',
   '/api/auth/logout',
   '/api/auth/demo',
 ];
+
+function isPublicRoute(pathname: string): boolean {
+  return PUBLIC_PATHS.some((p) => (p === '/' ? pathname === '/' : pathname === p || pathname.startsWith(`${p}/`)));
+}
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -22,18 +27,52 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Fast-path: API routes melakukan validasi sesi sendiri via requireActiveUser / requireActiveAdmin.
+  // Menghindari double network round-trip auth.getUser() di setiap request API.
+  if (pathname.startsWith('/api/')) {
+    return NextResponse.next();
+  }
+
   const demoRole = request.cookies.get(DEMO_COOKIE_NAME)?.value;
   const hasDemoSession = demoRole === 'Admin' || demoRole === 'Member';
+  const isPublic = isPublicRoute(pathname);
 
   if (!isSupabaseConfigured()) {
-    if (pathname.startsWith('/api/')) {
-      return NextResponse.next();
-    }
-    if (!hasDemoSession && pathname !== '/login') {
+    if (!hasDemoSession && !isPublic) {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = '/login';
       return NextResponse.redirect(loginUrl);
     }
+    if (hasDemoSession && pathname === '/login') {
+      const homeUrl = request.nextUrl.clone();
+      homeUrl.pathname = '/home';
+      return NextResponse.redirect(homeUrl);
+    }
+    return NextResponse.next();
+  }
+
+  // Fast-path: jika pengunjung belum memiliki cookie Supabase Auth sama sekali,
+  // langsung lolosan halaman publik (Landing Page / & /login) dalam 0ms tanpa network hop!
+  const hasSupabaseAuthCookie = request.cookies
+    .getAll()
+    .some((c) => c.name.startsWith('sb-') && c.name.includes('-auth-token'));
+
+  if (!hasSupabaseAuthCookie) {
+    if (hasDemoSession && pathname === '/login') {
+      const homeUrl = request.nextUrl.clone();
+      homeUrl.pathname = '/home';
+      return NextResponse.redirect(homeUrl);
+    }
+    if (!hasDemoSession && !isPublic) {
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = '/login';
+      return NextResponse.redirect(loginUrl);
+    }
+    return NextResponse.next();
+  }
+
+  // Landing page '/' tetap bisa diakses siapa saja tanpa memblokir render
+  if (pathname === '/') {
     return NextResponse.next();
   }
 
@@ -66,13 +105,9 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const isPublicPath = PUBLIC_PATHS.some(
-    (p) => pathname === p || pathname.startsWith(`${p}/`)
-  );
-
   const isAuthenticated = Boolean(user) || hasDemoSession;
 
-  if (!isAuthenticated && !isPublicPath && !pathname.startsWith('/api/')) {
+  if (!isAuthenticated && !isPublic) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = '/login';
     return NextResponse.redirect(loginUrl);
@@ -80,7 +115,7 @@ export async function middleware(request: NextRequest) {
 
   if (isAuthenticated && pathname === '/login') {
     const homeUrl = request.nextUrl.clone();
-    homeUrl.pathname = '/';
+    homeUrl.pathname = '/home';
     return NextResponse.redirect(homeUrl);
   }
 
