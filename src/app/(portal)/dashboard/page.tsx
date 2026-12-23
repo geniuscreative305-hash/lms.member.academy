@@ -1,13 +1,13 @@
 'use client';
 
 import React from 'react';
-import { CheckCircle2, Clock, ChevronRight } from 'lucide-react';
+import { CheckCircle2, ChevronRight, Clock } from 'lucide-react';
 import { usePortal } from '@/components/lms/PortalContext';
 import { MonthlyCalendar } from '@/components/lms/MonthlyCalendar';
 import { formatDuration } from '@/lib/media';
 
 export default function DashboardPage() {
-  const { dashboard, openPlayerById } = usePortal();
+  const { dashboard, openModule } = usePortal();
 
   const totalMenit = dashboard?.totalWaktuMenit ?? 0;
   const totalMateri = dashboard?.totalMateri ?? 0;
@@ -18,56 +18,80 @@ export default function DashboardPage() {
   return (
     <div className="animate-fade-in space-y-6">
       <div>
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#00E599]/15 border border-[#00E599]/60 text-[#00E599] text-[10.5px] font-bold uppercase tracking-wider mb-2">
-          Analitik Personal Member
+        <div
+          className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10.5px] font-bold uppercase tracking-wider mb-2"
+          style={{
+            background: 'var(--primary-subtle)',
+            border: '1px solid var(--primary-border)',
+            color: 'var(--primary)',
+          }}
+        >
+          Analitik Personal Siswa
         </div>
-        <h1 className="font-heading text-[24px] sm:text-[28px] font-bold text-white">
+        <h1 className="text-[24px] sm:text-[28px] font-extrabold" style={{ color: 'var(--text-main)' }}>
           Dashboard Belajar Saya
         </h1>
-        <p className="text-[13.5px] text-slate-400 mt-1">
-          Pantau konsistensi belajar, total durasi tontonan, dan progres penyelesaian setiap modul.
+        <p className="text-[13.5px] mt-1" style={{ color: 'var(--text-body)' }}>
+          Pantau konsistensi belajar, total jam tontonan, dan lencana pencapaian Anda.
         </p>
       </div>
 
-      {/* 2-Column Metrics Grid (Standar ZettBOT: Grid 2 Kolom anti-tumpuk) */}
+      {/* 2-Column Metrics Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         <div className="surface-card p-6 flex items-center justify-between gap-4">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+            <div className="text-[11px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>
               Total Waktu Belajar
             </div>
-            <div className="font-heading text-[30px] sm:text-[34px] font-extrabold text-[#00E599] leading-tight">
+            <div
+              className="text-[30px] sm:text-[34px] font-extrabold leading-tight"
+              style={{ color: 'var(--primary)' }}
+            >
               {formatDuration(totalMenit)}
             </div>
-            <p className="text-xs text-slate-400 mt-1.5">
-              Total durasi materi video & modul yang telah Anda tuntaskan
+            <p className="text-xs mt-1.5" style={{ color: 'var(--text-body)' }}>
+              Total durasi materi video tuntas dipelajari dari awal kelas.
             </p>
           </div>
-          <div className="w-14 h-14 rounded-full bg-[#00E599]/10 border border-[#00E599]/30 flex items-center justify-center text-[#00E599] shrink-0">
+          <div
+            className="w-14 h-14 rounded-full flex items-center justify-center shrink-0"
+            style={{
+              background: 'var(--primary-subtle)',
+              border: '1px solid var(--primary-border)',
+              color: 'var(--primary)',
+            }}
+          >
             <Clock className="w-7 h-7" />
           </div>
         </div>
 
         <div className="surface-card p-6 flex items-center justify-between gap-4">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+            <div className="text-[11px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>
               Status Kelulusan Kelas
             </div>
-            <div className="font-heading text-[30px] sm:text-[34px] font-extrabold text-[#00E599] leading-tight">
+            <div
+              className="text-[30px] sm:text-[34px] font-extrabold leading-tight"
+              style={{ color: 'var(--primary)' }}
+            >
               {persen}%
             </div>
-            <p className="text-xs text-slate-400 mt-1.5">
+            <p className="text-xs mt-1.5" style={{ color: 'var(--text-body)' }}>
               {totalSelesai} dari {totalMateri} Materi Selesai
             </p>
           </div>
           <div
-            className="w-[74px] h-[74px] rounded-full flex items-center justify-center font-heading font-extrabold text-[15px] text-[#00E599] shrink-0"
+            className="w-[76px] h-[76px] rounded-full flex items-center justify-center font-extrabold text-[15px] shrink-0"
             style={{
-              background: `conic-gradient(#00E599 ${persen * 3.6}deg, #1E293B 0deg)`,
+              background: `conic-gradient(var(--primary) ${persen * 3.6}deg, rgba(148,163,184,0.2) 0deg)`,
               padding: '4px',
+              color: 'var(--primary)',
             }}
           >
-            <div className="w-full h-full rounded-full bg-[#0B111D] flex items-center justify-center">
+            <div
+              className="w-full h-full rounded-full flex items-center justify-center"
+              style={{ background: 'var(--bg-surface)' }}
+            >
               {persen}%
             </div>
           </div>
@@ -77,76 +101,60 @@ export default function DashboardPage() {
       {/* Interactive Monthly Learning Calendar */}
       <MonthlyCalendar activeDates={dashboard?.activeCalendarDates || {}} />
 
-      {/* Rekap Progres per Modul */}
-      <div className="surface-card overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#1E293B] flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-[#00E599]" />
-            <h3 className="font-heading text-[15.5px] font-bold text-white">
-              Rekap Kemajuan per Modul
-            </h3>
-          </div>
-          <span className="text-xs text-slate-400">{summaries.length} Modul Aktif</span>
+      {/* Kemajuan Detail per Modul */}
+      <div className="space-y-3">
+        <div
+          className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider"
+          style={{ color: 'var(--primary)' }}
+        >
+          <CheckCircle2 className="w-4 h-4" />
+          <span>Kemajuan Detail per Modul</span>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="app-table">
-            <thead>
-              <tr>
-                <th>Kode</th>
-                <th>Judul Modul</th>
-                <th>Kategori</th>
-                <th>Capaian</th>
-                <th>Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {summaries.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="text-center text-slate-400 py-8">
-                    Belum ada modul yang tersedia.
-                  </td>
-                </tr>
-              ) : (
-                summaries.map((m) => (
-                  <tr key={m.id}>
-                    <td>
-                      <code className="text-xs text-sky-400">{m.moduleCode}</code>
-                    </td>
-                    <td className="font-semibold text-white">{m.judul}</td>
-                    <td>
-                      <span className="px-2 py-0.5 rounded bg-[#00E599]/10 text-[#00E599] text-[11px] font-semibold">
-                        {m.kategori}
-                      </span>
-                    </td>
-                    <td className="min-w-[180px]">
-                      <div className="flex items-center gap-2.5">
-                        <div className="flex-1 h-2 rounded-full bg-[#1E293B] overflow-hidden">
-                          <div
-                            className="h-full bg-[#00E599] transition-all duration-300"
-                            style={{ width: `${m.persenSelesai}%` }}
-                          />
-                        </div>
-                        <span className="text-xs font-bold text-[#00E599] shrink-0">
-                          {m.selesaiMateri}/{m.totalMateri} ({m.persenSelesai}%)
-                        </span>
-                      </div>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        onClick={() => void openPlayerById(m.id)}
-                        className="btn-outline-emerald !py-1 !px-2.5 !text-xs !rounded-lg"
-                      >
-                        <span>Buka</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+        <div className="space-y-3">
+          {summaries.length === 0 ? (
+            <div className="surface-card p-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+              Belum ada modul yang tersedia.
+            </div>
+          ) : (
+            summaries.map((m) => (
+              <div key={m.id} className="surface-card p-4 sm:p-5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="font-bold text-[13.5px]" style={{ color: 'var(--text-main)' }}>
+                      {m.judul}
+                    </span>
+                    <span className="ml-2 text-xs" style={{ color: 'var(--text-muted)' }}>
+                      ({m.kategori})
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="text-xs font-extrabold" style={{ color: 'var(--primary)' }}>
+                      {m.persenSelesai}% ({m.selesaiMateri}/{m.totalMateri} Selesai)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openModule(m.id)}
+                      className="btn-outline-emerald !py-1 !px-2.5 !text-xs !rounded-lg"
+                    >
+                      <span>Buka</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="w-full h-2 rounded-full overflow-hidden" style={{ background: 'var(--bg-surface)' }}>
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{
+                      width: `${m.persenSelesai}%`,
+                      background: 'linear-gradient(90deg, #10B981 0%, var(--primary) 100%)',
+                    }}
+                  />
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
     </div>

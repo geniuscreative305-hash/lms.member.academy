@@ -1,31 +1,79 @@
 'use client';
 
-import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, Mail, Phone, User } from 'lucide-react';
+import React, { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  Phone,
+  Shield,
+  User,
+  Zap,
+} from 'lucide-react';
 import { BrandLogo } from '@/components/lms/BrandLogo';
 import { useToast } from '@/components/ui/ToastProvider';
 
-export default function LoginPage() {
+function LoginPageInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { showToast } = useToast();
 
   const [tab, setTab] = useState<'login' | 'register'>('login');
   const [showPass, setShowPass] = useState(false);
 
-  // Login form state
   const [identifier, setIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState<'Member' | 'Admin' | null>(null);
   const [errorBanner, setErrorBanner] = useState('');
+  const [pendingDialog, setPendingDialog] = useState<{ open: boolean; name: string; email: string }>({
+    open: false,
+    name: '',
+    email: '',
+  });
 
-  // Register form state
   const [namaLengkap, setNamaLengkap] = useState('');
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regLoading, setRegLoading] = useState(false);
+
+  useEffect(() => {
+    if (searchParams.get('mode') === 'register') {
+      setTab('register');
+    }
+  }, [searchParams]);
+
+  async function handleQuickDemo(role: 'Member' | 'Admin') {
+    if (demoLoading) return;
+    setDemoLoading(role);
+    setErrorBanner('');
+    try {
+      const res = await fetch('/api/auth/demo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        showToast(json.message || 'Gagal memulai Mode Demo.', 'danger');
+        return;
+      }
+      showToast(json.message, 'info');
+      router.push('/');
+      router.refresh();
+    } catch {
+      showToast('Koneksi bermasalah saat membuka Mode Demo.', 'danger');
+    } finally {
+      setDemoLoading(null);
+    }
+  }
 
   async function handleLoginSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -52,7 +100,7 @@ export default function LoginPage() {
       }
 
       showToast(
-        `Selamat datang kembali, ${json.user?.nama || json.user?.username || 'Member'}!`,
+        `Login berhasil! Selamat datang kembali, ${json.user?.nama || json.user?.username || 'Member'}`,
         'success'
       );
       router.push('/');
@@ -93,9 +141,11 @@ export default function LoginPage() {
         return;
       }
 
-      showToast(json.message, 'success');
+      const regName = namaLengkap.trim();
+      const regMail = email.trim();
+      setPendingDialog({ open: true, name: regName, email: regMail });
       setTab('login');
-      setIdentifier(email.trim());
+      setIdentifier(regMail);
       setNamaLengkap('');
       setEmail('');
       setUsername('');
@@ -111,48 +161,53 @@ export default function LoginPage() {
   }
 
   return (
-    <div
-      className="min-h-screen flex items-center justify-center p-5"
-      style={{
-        background:
-          'radial-gradient(circle at top right, rgba(0, 229, 153, 0.09) 0%, transparent 55%), #070B11',
-      }}
-    >
-      <div className="w-full max-w-[440px] rounded-[20px] bg-[#0F172A] border border-[#1E293B] p-7 sm:p-8 shadow-[0_24px_48px_rgba(0,0,0,0.55)] animate-fade-in">
-        <div className="mb-6">
-          <BrandLogo subtitle="LMS MENTORING PRIVAT" />
+    <div className="min-h-screen flex items-center justify-center p-5 relative z-[1]">
+      <div className="w-full max-w-[450px] surface-card p-7 sm:p-8 shadow-[0_24px_50px_rgba(0,0,0,0.55)] animate-fade-in">
+        <div className="flex flex-col items-center text-center mb-6">
+          <BrandLogo subtitle="MEMBER HUB" />
+          <h1 className="text-[20px] font-extrabold mt-4" style={{ color: 'var(--text-main)' }}>
+            {tab === 'login' ? 'Masuk ke Academy AI' : 'Daftar Akun Member Baru'}
+          </h1>
+          <p className="text-[12.5px] mt-1" style={{ color: 'var(--text-body)' }}>
+            Akses kurikulum modul pembelajaran dan tracking progres Anda.
+          </p>
         </div>
 
-        {/* Auth Tab Switcher */}
-        <div className="grid grid-cols-2 bg-[#0B111D] p-1 rounded-xl mb-6 border border-white/[0.04]">
-          <button
-            type="button"
-            onClick={() => {
-              setTab('login');
-              setErrorBanner('');
-            }}
-            className={`py-2 text-[13px] font-semibold rounded-lg transition-all cursor-pointer ${
-              tab === 'login'
-                ? 'bg-[#0F172A] text-[#00E599] shadow-sm'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
+        {/* Quick Demo Login (1-Click Sandbox) */}
+        <div
+          className="rounded-xl p-3.5 mb-5"
+          style={{
+            background: 'var(--primary-subtle)',
+            border: '1px dashed var(--primary-border)',
+          }}
+        >
+          <div
+            className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider mb-2.5"
+            style={{ color: 'var(--primary)' }}
           >
-            Masuk
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTab('register');
-              setErrorBanner('');
-            }}
-            className={`py-2 text-[13px] font-semibold rounded-lg transition-all cursor-pointer ${
-              tab === 'register'
-                ? 'bg-[#0F172A] text-[#00E599] shadow-sm'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Daftar Akun
-          </button>
+            <Zap className="w-3.5 h-3.5" />
+            <span>Quick Demo Login (Sekali Klik)</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={demoLoading !== null}
+              onClick={() => void handleQuickDemo('Member')}
+              className="btn-emerald !py-2 !px-3 !text-xs !rounded-lg"
+            >
+              <User className="w-3.5 h-3.5" />
+              <span>{demoLoading === 'Member' ? 'Membuka...' : 'Login sbg Member'}</span>
+            </button>
+            <button
+              type="button"
+              disabled={demoLoading !== null}
+              onClick={() => void handleQuickDemo('Admin')}
+              className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white transition-all cursor-pointer disabled:opacity-60"
+            >
+              <Shield className="w-3.5 h-3.5" />
+              <span>{demoLoading === 'Admin' ? 'Membuka...' : 'Login sbg Admin'}</span>
+            </button>
+          </div>
         </div>
 
         {errorBanner && (
@@ -165,11 +220,11 @@ export default function LoginPage() {
         {tab === 'login' ? (
           <form onSubmit={handleLoginSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1.5">
+              <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-body)' }}>
                 Email atau Username
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--text-muted)' }} />
                 <input
                   type="text"
                   value={identifier}
@@ -183,11 +238,11 @@ export default function LoginPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1.5">
-                Kata Sandi
+              <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-body)' }}>
+                Password
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--text-muted)' }} />
                 <input
                   type={showPass ? 'text' : 'password'}
                   value={loginPassword}
@@ -200,7 +255,8 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPass((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
+                  style={{ color: 'var(--text-muted)' }}
                   aria-label="Tampilkan sandi"
                 >
                   {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -208,28 +264,24 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={loginLoading}
-              className="btn-emerald w-full mt-2"
-            >
-              <span>{loginLoading ? 'Memverifikasi...' : 'Masuk ke Academy AI'}</span>
+            <button type="submit" disabled={loginLoading} className="btn-emerald w-full mt-2">
+              <span>{loginLoading ? 'Memverifikasi...' : 'Masuk Sekarang'}</span>
               {!loginLoading && <ArrowRight className="w-4 h-4" />}
             </button>
           </form>
         ) : (
           <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1.5">
-                Nama Lengkap Member
+              <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-body)' }}>
+                Nama Lengkap
               </label>
               <div className="relative">
-                <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <User className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--text-muted)' }} />
                 <input
                   type="text"
                   value={namaLengkap}
                   onChange={(e) => setNamaLengkap(e.target.value)}
-                  placeholder="Nama lengkap Anda"
+                  placeholder="Nama Anda"
                   required
                   className="input-dark !pl-10"
                 />
@@ -237,11 +289,11 @@ export default function LoginPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1.5">
-                Alamat Email Aktif
+              <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-body)' }}>
+                Email
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--text-muted)' }} />
                 <input
                   type="email"
                   value={email}
@@ -255,8 +307,8 @@ export default function LoginPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1.5">
-                  Username Pilihan
+                <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-body)' }}>
+                  Username
                 </label>
                 <input
                   type="text"
@@ -268,13 +320,12 @@ export default function LoginPage() {
                   className="input-dark"
                 />
               </div>
-
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1.5">
-                  Nomor WhatsApp
+                <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-body)' }}>
+                  WhatsApp
                 </label>
                 <div className="relative">
-                  <Phone className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Phone className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--text-muted)' }} />
                   <input
                     type="text"
                     value={whatsapp}
@@ -288,11 +339,11 @@ export default function LoginPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1.5">
-                Kata Sandi (Minimal 6 karakter)
+              <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-body)' }}>
+                Password (Minimal 6 karakter)
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--text-muted)' }} />
                 <input
                   type={showPass ? 'text' : 'password'}
                   value={regPassword}
@@ -305,30 +356,80 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPass((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 cursor-pointer"
-                  aria-label="Tampilkan sandi"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
+                  style={{ color: 'var(--text-muted)' }}
                 >
                   {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={regLoading}
-              className="btn-emerald w-full mt-2"
-            >
-              <span>{regLoading ? 'Mendaftarkan...' : 'Daftar Menjadi Member'}</span>
+            <button type="submit" disabled={regLoading} className="btn-emerald w-full mt-2">
+              <span>{regLoading ? 'Mendaftarkan...' : 'Daftar Sekarang'}</span>
               {!regLoading && <ArrowRight className="w-4 h-4" />}
             </button>
-
-            <p className="text-[11.5px] text-slate-400 text-center pt-1 leading-relaxed">
-              Pendaftaran baru berstatus <span className="text-amber-300 font-semibold">Pending</span>{' '}
-              hingga diverifikasi oleh Admin Academy AI.
-            </p>
           </form>
         )}
+
+        <div className="text-center mt-5 text-[12.5px]" style={{ color: 'var(--text-body)' }}>
+          <span>{tab === 'login' ? 'Belum punya akun?' : 'Sudah memiliki akun?'}</span>{' '}
+          <button
+            type="button"
+            onClick={() => {
+              setTab(tab === 'login' ? 'register' : 'login');
+              setErrorBanner('');
+            }}
+            className="font-bold hover:underline cursor-pointer"
+            style={{ color: 'var(--primary)' }}
+          >
+            {tab === 'login' ? 'Daftar Member Baru' : 'Masuk di Sini'}
+          </button>
+        </div>
       </div>
+
+      {/* Pending Approval Success Dialog */}
+      {pendingDialog.open && (
+        <div
+          className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPendingDialog((s) => ({ ...s, open: false }));
+          }}
+        >
+          <div className="w-full max-w-[440px] surface-card p-7 text-center animate-fade-in">
+            <div
+              className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4"
+              style={{ background: 'var(--primary-subtle)', color: 'var(--primary)' }}
+            >
+              <CheckCircle2 className="w-7 h-7" />
+            </div>
+            <h3 className="text-[19px] font-extrabold mb-2" style={{ color: 'var(--text-main)' }}>
+              Pendaftaran Berhasil!
+            </h3>
+            <p className="text-[13.5px] leading-relaxed mb-6" style={{ color: 'var(--text-body)' }}>
+              Akun Anda atas nama{' '}
+              <strong style={{ color: 'var(--text-main)' }}>{pendingDialog.name}</strong> (
+              {pendingDialog.email}) berhasil didaftarkan dengan status{' '}
+              <strong className="text-amber-400">Menunggu Persetujuan Admin</strong>. Administrator
+              akan memeriksa dan mengaktifkan akun Anda sebelum Anda dapat masuk.
+            </p>
+            <button
+              type="button"
+              onClick={() => setPendingDialog((s) => ({ ...s, open: false }))}
+              className="btn-emerald !px-7"
+            >
+              Mengerti
+            </button>
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen" />}>
+      <LoginPageInner />
+    </Suspense>
   );
 }

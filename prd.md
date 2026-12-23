@@ -184,9 +184,12 @@ ZONA BAWAH: MASTER CONTEXT & LOGIKA SISTEM TERKINI (LIVING CONTEXT)
   - **Backend Search, Filter & Pagination:** Katalog modul (`/api/catalog`), daftar member (`/api/admin/users`), dan rekap progres (`/api/admin/recap`) mengeksekusi search, filter, dan pagination (`page`/`limit`) langsung di Postgres.
   - **Client-Side Cache & Optimistic UI:** `src/lib/cache.ts` menyediakan in-memory cache untuk perpindahan menu instan (0ms) dan otomatis invalidasi saat terjadi mutasi progres, favorit, testimoni, atau data admin.
 - **Log Pembaruan Resmi:**
-  - `v2.0.0`: Migrasi penuh dari Google Apps Script (Script ID `1La6xQt5W4xl6zebh9qidwqJfJDUf2CjCyJoTocl9etJqYIWWBVaaVqlj`) ke **Next.js 15 + Supabase**:
-    * Mengganti Google Sheets + Drive + GAS HTML dengan Postgres relasional + RLS + Supabase Storage + Next.js App Router.
-    * Menghapus seluruh mock/dummy frontend dan password teks polos; menerapkan autentikasi Supabase Auth terenkripsi dan otorisasi Admin sisi server.
-    * Menambahkan peningkatan UX: Playlist multi-materi di dalam Media Player, Edit Modul & Edit/Hapus Materi di Panel Admin, navigasi bulan pada Kalender Belajar, custom `ConfirmModal` pengganti `window.confirm`, dan Export CSV langsung dari backend.
-    * Mengganti total isi repositori GitHub `geniuscreative305-hash/lms.member.academy` (branch `main`) untuk target domain `https://lmsmemberacademy.vercel.app/`.
+  - `v2.0.0`: Migrasi fondasi awal ke Next.js 15 + Supabase + Vercel (`https://lmsmemberacademy.vercel.app/`).
+  - `v2.1.0`: Penyelarasan penuh dengan Script ID Apps Script asli (`1SI6tFVSz3WUQr-iMLtIzfQMVPCJlrxxe6CUeaZNkk--anFZu4y8iL6Ov`):
+    * **Visual & Tema:** Deep Charcoal `#060a08` + Emerald `#00DC82` (Plus Jakarta Sans + JetBrains Mono), Constellation Ambient Grid, Glassmorphism Card, Avatar User, Progress Mini Pill di Home, dan tombol **Toggle Dark / Light Mode**.
+    * **Split-Screen Course Player (`/learn/[moduleId]`):** Halaman belajar penuh 2 kolom (Kiri: Rich Content + Video/PDF/Drive + Terminal Code Block macOS dengan Salin & Simpan Snippet + Navigasi Sebelumnya / Selesai & Lanjut / Berikutnya; Kanan: Sidebar Kurikulum Kelas khusus modul aktif).
+    * **Rich Content Engine (`src/lib/richtext.ts`):** Mendukung `[video]` bebas posisi, Heading H1–H4, Bold/Italic, Quote, List, Hyperlink, Auto-link, Highlight 5 warna (`[bg=...]`), 4 Perataan Teks (`[align=...]`), dan blok kode.
+    * **Quick Demo Sandbox (`/login` & `/api/auth/demo`):** Tombol 1-klik Login Member/Admin Demo dengan Banner Sandbox dan kunci modul non-Umum tanpa pernah menyentuh data produksi Supabase.
+    * **3 Menu Admin Terpisah:** `/admin/modules` (Reorder `▲/▼` + Dynamic Lesson Builder + Upload Supabase Storage + **RichArticleEditor** Toolbar & Live Pratinjau), `/admin/testimonials` (Moderasi Setujui/Tolak/Hapus), dan `/admin/members` (Filter `Semua / Pending / Aktif`, Setujui/Tolak/Nonaktifkan, Export CSV).
+    * **Migrasi SQL Non-Destruktif:** `supabase/migrations/0002_upgrade_memberhub_v2.sql` menambah kolom `avatar_url`, `cover_image`, `badge_text`, `total_duration_label`, `rich_content`, `content`, `duration_label`, dan `extra_meta` tanpa menghapus data lama.
 

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { requireActiveUser } from '@/lib/auth';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { createAdminSupabaseClient } from '@/lib/supabase/admin';
+import { isServiceRoleConfigured, isSupabaseConfigured } from '@/lib/supabase/env';
 import type { LessonItem, LessonSourceType, ModuleStatus, ModuleWithLessons } from '@/types/lms';
 
 export const dynamic = 'force-dynamic';
@@ -10,7 +12,11 @@ interface ModuleRow {
   module_code: string;
   judul: string;
   kategori: string;
-  deskripsi: string;
+  deskripsi?: string;
+  cover_image?: string;
+  badge_text?: string;
+  total_duration_label?: string;
+  rich_content?: string;
   urutan: number;
   status: ModuleStatus;
 }
@@ -21,15 +27,17 @@ interface LessonRow {
   module_id: string;
   judul: string;
   tipe_sumber: LessonSourceType;
-  url_sumber: string;
-  storage_path: string;
-  durasi_menit: number;
-  catatan: string;
+  url_sumber?: string;
+  storage_path?: string;
+  durasi_menit?: number;
+  duration_label?: string;
+  catatan?: string;
+  content?: string;
   urutan: number;
 }
 
 export async function GET(request: Request) {
-  const auth = await requireActiveUser();
+  const auth = await requireActiveUser(true);
   if (!auth.ok) {
     return NextResponse.json({ success: false, message: auth.message }, { status: auth.status });
   }
@@ -38,30 +46,44 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const category = (searchParams.get('category') || '').trim();
     const search = (searchParams.get('search') || '').trim();
-    const includeDraft = searchParams.get('includeDraft') === 'true' && auth.profile.role === 'Admin';
+    const includeDraft =
+      searchParams.get('includeDraft') === 'true' &&
+      auth.profile.role === 'Admin' &&
+      !auth.profile.isDemo;
     const page = Math.max(1, Number(searchParams.get('page') || 1) || 1);
-    const limit = Math.min(50, Math.max(1, Number(searchParams.get('limit') || 12) || 12));
+    const limit = Math.min(50, Math.max(1, Number(searchParams.get('limit') || 24) || 24));
     const offset = (page - 1) * limit;
 
-    const supabase = await createServerSupabaseClient();
+    if (!isSupabaseConfigured()) {
+      return NextResponse.json({
+        success: true,
+        data: [],
+        categories: { 'Semua Modul': 0 },
+        pagination: { page: 1, limit, total: 0, totalPages: 1 },
+      });
+    }
 
-    // 1. Hitung kategori dari modul yang boleh diakses
-    let catQuery = supabase.from('modules').select('kategori, status');
+    // Mode Demo hanya membaca katalog Published via service-role read-only (tanpa data privat user lain)
+    const db =
+      auth.profile.isDemo && isServiceRoleConfigured()
+        ? createAdminSupabaseClient()
+        : await createServerSupabaseClient();
+
+    let catQuery = db.from('modules').select('kategori, status');
     if (!includeDraft) {
       catQuery = catQuery.eq('status', 'Publish');
     }
 
-    // 2. Query utama modul dengan backend search, filter kategori, & pagination (Limit & Offset)
-    let modulesQuery = supabase
+    let modulesQuery = db
       .from('modules')
-      .select('id, module_code, judul, kategori, deskripsi, urutan, status', { count: 'exact' })
+      .select('*', { count: 'exact' })
       .order('urutan', { ascending: true })
       .order('created_at', { ascending: true });
 
     if (!includeDraft) {
       modulesQuery = modulesQuery.eq('status', 'Publish');
     }
-    if (category && category !== 'Semua Modul') {
+    if (category && category !== 'Semua Modul' && category !== 'Semua') {
       modulesQuery = modulesQuery.ilike('kategori', category);
     }
     if (search) {
@@ -75,14 +97,18 @@ export async function GET(request: Request) {
 
     modulesQuery = modulesQuery.range(offset, offset + limit - 1);
 
+    const progressPromise = auth.profile.isDemo
+      ? Promise.resolve({ data: [] as Array<{ lesson_id: string }>, error: null })
+      : db
+          .from('learning_progress')
+          .select('lesson_id')
+          .eq('user_id', auth.profile.id)
+          .eq('status_selesai', true);
+
     const [catResult, modulesResult, progressResult] = await Promise.all([
       catQuery,
       modulesQuery,
-      supabase
-        .from('learning_progress')
-        .select('lesson_id')
-        .eq('user_id', auth.profile.id)
-        .eq('status_selesai', true),
+      progressPromise,
     ]);
 
     if (modulesResult.error) {
@@ -105,11 +131,9 @@ export async function GET(request: Request) {
 
     const lessonsByModule = new Map<string, LessonItem[]>();
     if (moduleIds.length > 0) {
-      const { data: lessonRows, error: lessonErr } = await supabase
+      const { data: lessonRows, error: lessonErr } = await db
         .from('lessons')
-        .select(
-          'id, lesson_code, module_id, judul, tipe_sumber, url_sumber, storage_path, durasi_menit, catatan, urutan'
-        )
+        .select('*')
         .in('module_id', moduleIds)
         .order('urutan', { ascending: true })
         .order('created_at', { ascending: true });
@@ -120,6 +144,7 @@ export async function GET(request: Request) {
 
       for (const l of (lessonRows || []) as LessonRow[]) {
         const list = lessonsByModule.get(l.module_id) || [];
+        const dur = Number(l.durasi_menit) || 0;
         list.push({
           id: l.id,
           lessonCode: l.lesson_code,
@@ -128,8 +153,10 @@ export async function GET(request: Request) {
           tipeSumber: l.tipe_sumber,
           urlSumber: l.url_sumber || '',
           storagePath: l.storage_path || '',
-          durasi: Number(l.durasi_menit) || 0,
+          durasi: dur,
+          durationLabel: l.duration_label || `${dur || 5} min`,
           catatan: l.catatan || '',
+          content: l.content || l.catatan || '',
           urutan: Number(l.urutan) || 1,
           selesai: completedSet.has(l.id),
         });
@@ -137,7 +164,7 @@ export async function GET(request: Request) {
       }
     }
 
-    const data: ModuleWithLessons[] = moduleRows.map((m) => {
+    const data: ModuleWithLessons[] = moduleRows.map((m, idx) => {
       const materiList = lessonsByModule.get(m.id) || [];
       const selesaiMateri = materiList.filter((l) => l.selesai).length;
       const totalMateri = materiList.length;
@@ -150,7 +177,12 @@ export async function GET(request: Request) {
         moduleCode: m.module_code,
         judul: m.judul,
         kategori: m.kategori,
-        deskripsi: m.deskripsi,
+        deskripsi: m.deskripsi || '',
+        coverImage: m.cover_image || '',
+        badgeText: m.badge_text || `MODUL ${String(m.urutan || idx + 1).padStart(2, '0')}`,
+        totalDurationLabel:
+          m.total_duration_label || `${totalDurasi || 15} Menit`,
+        richContent: m.rich_content || '',
         urutan: m.urutan,
         status: m.status,
         totalMateri,

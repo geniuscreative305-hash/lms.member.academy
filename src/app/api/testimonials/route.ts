@@ -1,23 +1,34 @@
 import { NextResponse } from 'next/server';
 import { requireActiveUser } from '@/lib/auth';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { createAdminSupabaseClient } from '@/lib/supabase/admin';
+import { isServiceRoleConfigured, isSupabaseConfigured } from '@/lib/supabase/env';
 import type { ModerationStatus, TestimonialItem } from '@/types/lms';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
-  const auth = await requireActiveUser();
+  const auth = await requireActiveUser(true);
   if (!auth.ok) {
     return NextResponse.json({ success: false, message: auth.message }, { status: auth.status });
   }
 
   try {
+    if (!isSupabaseConfigured()) {
+      return NextResponse.json({ success: true, data: [] });
+    }
+
     const { searchParams } = new URL(request.url);
     const scope = searchParams.get('scope') || 'approved';
-    const isAdminAll = scope === 'all' && auth.profile.role === 'Admin';
+    const isAdminAll =
+      scope === 'all' && auth.profile.role === 'Admin' && !auth.profile.isDemo;
 
-    const supabase = await createServerSupabaseClient();
-    let query = supabase
+    const db =
+      auth.profile.isDemo && isServiceRoleConfigured()
+        ? createAdminSupabaseClient()
+        : await createServerSupabaseClient();
+
+    let query = db
       .from('testimonials')
       .select(
         'id, testimonial_code, user_id, nama_siswa, profesi_atau_bisnis, isi_testimoni, rating, status_moderasi, created_at'
@@ -51,7 +62,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireActiveUser();
+  const auth = await requireActiveUser(false);
   if (!auth.ok) {
     return NextResponse.json({ success: false, message: auth.message }, { status: auth.status });
   }
@@ -88,7 +99,7 @@ export async function POST(request: Request) {
       message:
         status === 'Approved'
           ? 'Testimoni langsung ditayangkan!'
-          : 'Testimoni terkirim dan akan segera ditinjau oleh Admin. Terima kasih!',
+          : 'Testimoni Anda berhasil dikirim! Ulasan akan tampil setelah diverifikasi Admin.',
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Gagal mengirim testimoni.';

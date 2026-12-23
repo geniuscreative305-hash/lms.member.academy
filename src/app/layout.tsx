@@ -1,26 +1,26 @@
 import type { Metadata } from 'next';
-import { Inter, Outfit } from 'next/font/google';
+import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 
-const inter = Inter({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
   weight: ['300', '400', '500', '600', '700', '800'],
-  variable: '--font-inter',
+  variable: '--font-jakarta',
   display: 'swap',
 });
 
-const outfit = Outfit({
+const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-outfit',
+  weight: ['400', '500', '600'],
+  variable: '--font-mono',
   display: 'swap',
 });
 
 export const metadata: Metadata = {
-  title: 'Academy AI — LMS Mentoring & Kelas Khusus Privat',
+  title: 'Academy AI — LMS Member Hub',
   description:
-    'Platform Learning Management System (LMS) Mentoring Privat Academy AI dengan kurikulum video, materi dokumen, kalender belajar, dan panel admin.',
+    'Platform Learning Management System (LMS) Academy AI Member Hub dengan kurikulum interaktif, rich content, kalender belajar, dan panel administrator.',
 };
 
 export default function RootLayout({
@@ -29,8 +29,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id" className={`${inter.variable} ${outfit.variable} dark`}>
-      <body className="antialiased bg-[#070B11] text-[#F8FAFC] min-h-screen">
+    <html lang="id" className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}>
+      <body className="antialiased min-h-screen">
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

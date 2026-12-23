@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { isServiceRoleConfigured, isSupabaseConfigured } from '@/lib/supabase/env';
-import { mapProfileRow } from '@/lib/auth';
+import { mapProfileRow, type ProfileRow } from '@/lib/auth';
+import { DEMO_COOKIE_NAME } from '@/lib/demo';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,14 +33,13 @@ export async function POST(request: Request) {
 
     let emailToLogin = identifier.toLowerCase();
 
-    // Dukung login menggunakan Username (lookup email secara aman di server)
     if (!identifier.includes('@')) {
       if (!isServiceRoleConfigured()) {
         return NextResponse.json(
           {
             success: false,
             message:
-              'Login menggunakan Username memerlukan SUPABASE_SERVICE_ROLE_KEY di server. Silakan login menggunakan alamat Email Anda.',
+              'Login menggunakan Username memerlukan SUPABASE_SERVICE_ROLE_KEY. Silakan login menggunakan alamat Email Anda.',
           },
           { status: 400 }
         );
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
 
       if (!foundProfile?.email) {
         return NextResponse.json(
-          { success: false, message: 'Username atau kata sandi tidak cocok.' },
+          { success: false, message: 'Email/Username atau kata sandi tidak cocok.' },
           { status: 401 }
         );
       }
@@ -76,19 +76,16 @@ export async function POST(request: Request) {
 
     const { data: profile, error: profileErr } = await supabase
       .from('profiles')
-      .select(
-        'id, user_code, nama_lengkap, username, email, role, whatsapp, status_akun, created_at'
-      )
+      .select('*')
       .eq('id', signInData.user.id)
-      .maybeSingle();
+      .maybeSingle<ProfileRow>();
 
     if (profileErr || !profile) {
       await supabase.auth.signOut();
       return NextResponse.json(
         {
           success: false,
-          message:
-            'Profil akun tidak ditemukan di tabel profiles. Pastikan skema SQL Supabase sudah dijalankan.',
+          message: 'Profil akun tidak ditemukan di tabel profiles.',
         },
         { status: 500 }
       );
@@ -100,27 +97,29 @@ export async function POST(request: Request) {
         {
           success: false,
           message:
-            "Akun Anda masih dalam status 'Pending'. Mohon tunggu verifikasi dan persetujuan dari Admin.",
+            'Pendaftaran akun Anda masih menunggu persetujuan (approval) dari Administrator. Silakan tunggu hingga akun Anda diaktifkan.',
         },
         { status: 403 }
       );
     }
 
-    if (profile.status_akun === 'Suspended') {
+    if (profile.status_akun !== 'Active') {
       await supabase.auth.signOut();
       return NextResponse.json(
         {
           success: false,
-          message: 'Akun Anda dinonaktifkan sementara. Silakan hubungi Admin Academy AI.',
+          message: 'Akun Anda dinonaktifkan atau ditolak oleh administrator.',
         },
         { status: 403 }
       );
     }
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       user: mapProfileRow(profile),
     });
+    response.cookies.delete(DEMO_COOKIE_NAME);
+    return response;
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Terjadi kesalahan saat login.';
     return NextResponse.json({ success: false, message }, { status: 500 });

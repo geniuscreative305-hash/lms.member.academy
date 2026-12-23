@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireActiveAdmin } from '@/lib/auth';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { getAvatarUrl } from '@/lib/demo';
 import type { AccountStatus, StudentRecapItem, UserRole } from '@/types/lms';
 
 export const dynamic = 'force-dynamic';
@@ -76,6 +77,7 @@ export async function GET(request: Request) {
         email: u.email,
         role: u.role as UserRole,
         whatsapp: u.whatsapp || '',
+        avatarUrl: getAvatarUrl(u.nama_lengkap, undefined, u.role),
         status: u.status_akun as AccountStatus,
         tanggalDaftar: u.created_at ? u.created_at.slice(0, 10) : '',
         materiSelesai: selesai,

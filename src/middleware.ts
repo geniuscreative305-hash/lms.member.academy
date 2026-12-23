@@ -1,8 +1,15 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { getSupabaseAnonKey, getSupabaseUrl, isSupabaseConfigured } from '@/lib/supabase/env';
+import { DEMO_COOKIE_NAME } from '@/lib/demo';
 
-const PUBLIC_PATHS = ['/login', '/api/auth/login', '/api/auth/register', '/api/auth/logout'];
+const PUBLIC_PATHS = [
+  '/login',
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/logout',
+  '/api/auth/demo',
+];
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -15,12 +22,14 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Jika Supabase belum dikonfigurasi, arahkan halaman web ke /login agar tampil panduan konfigurasi
+  const demoRole = request.cookies.get(DEMO_COOKIE_NAME)?.value;
+  const hasDemoSession = demoRole === 'Admin' || demoRole === 'Member';
+
   if (!isSupabaseConfigured()) {
     if (pathname.startsWith('/api/')) {
       return NextResponse.next();
     }
-    if (pathname !== '/login') {
+    if (!hasDemoSession && pathname !== '/login') {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = '/login';
       return NextResponse.redirect(loginUrl);
@@ -61,13 +70,15 @@ export async function middleware(request: NextRequest) {
     (p) => pathname === p || pathname.startsWith(`${p}/`)
   );
 
-  if (!user && !isPublicPath && !pathname.startsWith('/api/')) {
+  const isAuthenticated = Boolean(user) || hasDemoSession;
+
+  if (!isAuthenticated && !isPublicPath && !pathname.startsWith('/api/')) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = '/login';
     return NextResponse.redirect(loginUrl);
   }
 
-  if (user && pathname === '/login') {
+  if (isAuthenticated && pathname === '/login') {
     const homeUrl = request.nextUrl.clone();
     homeUrl.pathname = '/';
     return NextResponse.redirect(homeUrl);

@@ -1,7 +1,11 @@
 export type UserRole = 'Admin' | 'Member';
-export type AccountStatus = 'Active' | 'Pending' | 'Suspended';
+export type AccountStatus = 'Active' | 'Pending' | 'Suspended' | 'Rejected' | 'Inactive';
 export type ModuleStatus = 'Publish' | 'Draft';
 export type LessonSourceType =
+  | 'video'
+  | 'pdf'
+  | 'doc'
+  | 'article'
   | 'YouTube'
   | 'StorageFile'
   | 'DriveFile'
@@ -20,8 +24,10 @@ export interface UserProfile {
   email: string;
   role: UserRole;
   whatsapp: string;
+  avatarUrl: string;
   status: AccountStatus;
   tanggalDaftar: string;
+  isDemo?: boolean;
 }
 
 export interface LessonItem {
@@ -33,7 +39,9 @@ export interface LessonItem {
   urlSumber: string;
   storagePath: string;
   durasi: number;
+  durationLabel: string;
   catatan: string;
+  content: string;
   urutan: number;
   selesai: boolean;
 }
@@ -44,6 +52,10 @@ export interface ModuleWithLessons {
   judul: string;
   kategori: string;
   deskripsi: string;
+  coverImage: string;
+  badgeText: string;
+  totalDurationLabel: string;
+  richContent: string;
   urutan: number;
   status: ModuleStatus;
   totalMateri: number;
@@ -70,7 +82,10 @@ export interface NextLessonSummary {
   id: string;
   moduleId: string;
   moduleCode: string;
+  moduleJudul: string;
+  moduleDeskripsi: string;
   moduleKategori: string;
+  moduleDurationLabel: string;
   judul: string;
   catatan: string;
   durasi: number;
@@ -106,6 +121,11 @@ export interface FavoriteItem {
   moduleId?: string;
   judul: string;
   deskripsi: string;
+  extraMeta?: {
+    lang?: string;
+    code?: string;
+    moduleTitle?: string;
+  };
   tanggal: string;
 }
 
@@ -129,6 +149,7 @@ export interface StudentRecapItem {
   email: string;
   role: UserRole;
   whatsapp: string;
+  avatarUrl: string;
   status: AccountStatus;
   tanggalDaftar: string;
   materiSelesai: number;

@@ -2,8 +2,9 @@
 
 ## Langkah 1: Jalankan Skema Database di Supabase
 1. Buka Dashboard Supabase project Anda -> menu **SQL Editor** -> klik **New query**.
-2. Buka berkas `supabase/migrations/0001_initial_schema.sql`, salin seluruh isinya, lalu klik **Run**.
-3. Pastikan muncul status **Success**. Skema ini otomatis membuat:
+2. Salin & jalankan berkas `supabase/migrations/0001_initial_schema.sql` (jika belum dijalankan).
+3. Lanjutkan dengan menyalin & menjalankan berkas **`supabase/migrations/0002_upgrade_memberhub_v2.sql`** (100% aman & non-destruktif; menambahkan kolom `cover_image`, `badge_text`, `rich_content`, `content` artikel/kode, `avatar_url`, dan metadata snippet favorit).
+4. Pastikan muncul status **Success**. Skema ini otomatis menyediakan:
    - 7 tabel (`profiles`, `modules`, `lessons`, `learning_progress`, `favorites`, `testimonials`, `app_settings`),
    - Kebijakan keamanan **Row Level Security (RLS)** ketat untuk Admin & Member,
    - Penomoran kode sekuensial otomatis (`USR-2026-001`, `MOD-2026-001`, `MAT-2026-001`, dst.),

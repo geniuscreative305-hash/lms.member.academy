@@ -1,36 +1,65 @@
 import { NextResponse } from 'next/server';
 import { requireActiveUser } from '@/lib/auth';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
-import { getDefaultAdminWhatsapp } from '@/lib/supabase/env';
+import { createAdminSupabaseClient } from '@/lib/supabase/admin';
+import {
+  getDefaultAdminWhatsapp,
+  isServiceRoleConfigured,
+  isSupabaseConfigured,
+} from '@/lib/supabase/env';
 import type { DashboardData, ModuleProgressSummary, NextLessonSummary } from '@/types/lms';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const auth = await requireActiveUser();
+  const auth = await requireActiveUser(true);
   if (!auth.ok) {
     return NextResponse.json({ success: false, message: auth.message }, { status: auth.status });
   }
 
   try {
-    const supabase = await createServerSupabaseClient();
+    if (!isSupabaseConfigured()) {
+      const empty: DashboardData = {
+        totalWaktuMenit: 0,
+        totalMateri: 0,
+        totalSelesai: 0,
+        persenKelulusan: 0,
+        activeCalendarDates: {},
+        nextMateri: null,
+        moduleSummaries: [],
+        adminWhatsapp: getDefaultAdminWhatsapp(),
+      };
+      return NextResponse.json({ success: true, data: empty });
+    }
+
+    const db =
+      auth.profile.isDemo && isServiceRoleConfigured()
+        ? createAdminSupabaseClient()
+        : await createServerSupabaseClient();
+
+    const progressPromise = auth.profile.isDemo
+      ? Promise.resolve({
+          data: [] as Array<{ lesson_id: string; tanggal_selesai: string }>,
+          error: null,
+        })
+      : db
+          .from('learning_progress')
+          .select('lesson_id, tanggal_selesai')
+          .eq('user_id', auth.profile.id)
+          .eq('status_selesai', true);
 
     const [modulesRes, lessonsRes, progressRes, settingsRes] = await Promise.all([
-      supabase
+      db
         .from('modules')
-        .select('id, module_code, judul, kategori, urutan')
+        .select('*')
         .eq('status', 'Publish')
         .order('urutan', { ascending: true }),
-      supabase
+      db
         .from('lessons')
         .select('id, module_id, judul, catatan, durasi_menit, urutan')
         .order('urutan', { ascending: true }),
-      supabase
-        .from('learning_progress')
-        .select('lesson_id, tanggal_selesai')
-        .eq('user_id', auth.profile.id)
-        .eq('status_selesai', true),
-      supabase
+      progressPromise,
+      db
         .from('app_settings')
         .select('setting_key, setting_value')
         .eq('setting_key', 'AdminWhatsApp')
@@ -44,7 +73,6 @@ export async function GET() {
     const modules = modulesRes.data || [];
     const moduleMap = new Map(modules.map((m) => [m.id, m]));
 
-    // Hanya hitung materi dari modul berstatus Publish
     const publishedLessons = (lessonsRes.data || [])
       .filter((l) => moduleMap.has(l.module_id))
       .sort((a, b) => {
@@ -78,22 +106,24 @@ export async function GET() {
       const isDone = completedSet.has(lesson.id);
       if (isDone) {
         totalSelesai += 1;
-        totalWaktuMenit += Number(lesson.durasi_menit) || 0;
+        totalWaktuMenit += Number(lesson.durasi_menit) || 5;
       } else if (!nextMateri) {
         const mod = moduleMap.get(lesson.module_id);
         nextMateri = {
           id: lesson.id,
           moduleId: lesson.module_id,
           moduleCode: mod?.module_code || '',
+          moduleJudul: mod?.judul || lesson.judul,
+          moduleDeskripsi: mod?.deskripsi || lesson.catatan || '',
           moduleKategori: mod?.kategori || 'Kurikulum',
+          moduleDurationLabel: mod?.total_duration_label || `${lesson.durasi_menit || 5} Menit`,
           judul: lesson.judul,
-          catatan: lesson.catatan || 'Lanjutkan sesi praktek Anda dari materi terakhir.',
+          catatan: lesson.catatan || mod?.deskripsi || 'Lanjutkan sesi praktek Anda dari materi terakhir.',
           durasi: Number(lesson.durasi_menit) || 0,
         };
       }
     }
 
-    // Jika semua selesai, tampilkan materi pertama sebagai review
     if (!nextMateri && publishedLessons.length > 0) {
       const first = publishedLessons[0];
       const mod = moduleMap.get(first.module_id);
@@ -101,9 +131,12 @@ export async function GET() {
         id: first.id,
         moduleId: first.module_id,
         moduleCode: mod?.module_code || '',
+        moduleJudul: mod?.judul || first.judul,
+        moduleDeskripsi: mod?.deskripsi || first.catatan || '',
         moduleKategori: mod?.kategori || 'Kurikulum',
+        moduleDurationLabel: mod?.total_duration_label || `${first.durasi_menit || 5} Menit`,
         judul: first.judul,
-        catatan: first.catatan || 'Seluruh materi telah tuntas. Anda dapat mengulang materi kapan saja.',
+        catatan: first.catatan || mod?.deskripsi || 'Seluruh materi telah tuntas. Anda dapat mengulang kapan saja.',
         durasi: Number(first.durasi_menit) || 0,
       };
     }
@@ -128,6 +161,10 @@ export async function GET() {
       };
     });
 
+    const envWa = getDefaultAdminWhatsapp();
+    const settingWa = String(settingsRes.data?.setting_value || '').replace(/[^0-9]/g, '');
+    const adminWhatsapp = envWa && envWa !== '6281234567890' ? envWa : settingWa || envWa;
+
     const data: DashboardData = {
       totalWaktuMenit,
       totalMateri,
@@ -136,10 +173,7 @@ export async function GET() {
       activeCalendarDates,
       nextMateri,
       moduleSummaries,
-      adminWhatsapp: (settingsRes.data?.setting_value || getDefaultAdminWhatsapp()).replace(
-        /[^0-9]/g,
-        ''
-      ),
+      adminWhatsapp,
     };
 
     return NextResponse.json({ success: true, data });

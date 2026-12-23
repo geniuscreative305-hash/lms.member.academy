@@ -1,9 +1,12 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Lock } from 'lucide-react';
 import { appCache } from '@/lib/cache';
+import { isModuleLockedForDemo } from '@/lib/demo';
+import { getJakartaDateString } from '@/lib/media';
 import { useToast } from '@/components/ui/ToastProvider';
-import { MediaPlayerModal } from '@/components/lms/MediaPlayerModal';
 import { TestimoniModal } from '@/components/lms/TestimoniModal';
 import type {
   CatalogResponse,
@@ -24,6 +27,8 @@ interface PortalContextValue {
   catalogCategories: Record<string, number>;
   catalogPagination: { page: number; limit: number; total: number; totalPages: number };
   loadingSync: boolean;
+  isLightTheme: boolean;
+  toggleTheme: () => void;
   fetchCatalog: (opts?: {
     category?: string;
     search?: string;
@@ -35,16 +40,22 @@ interface PortalContextValue {
   fetchFavorites: (force?: boolean) => Promise<FavoriteItem[]>;
   fetchTestimonials: (force?: boolean) => Promise<TestimonialItem[]>;
   refreshAll: () => Promise<void>;
-  openPlayer: (module: ModuleWithLessons, lessonId?: string) => void;
-  openPlayerById: (moduleId: string, lessonId?: string) => Promise<void>;
+  openModule: (moduleId: string, lessonId?: string) => void;
   openTestimoniModal: () => void;
-  toggleLessonComplete: (moduleId: string, lessonId: string) => Promise<void>;
+  openLockedModal: () => void;
+  toggleLessonComplete: (moduleId: string, lessonId: string) => Promise<boolean>;
   toggleFavorite: (
     tipe: 'Modul' | 'Materi',
     targetId: string,
     judul: string,
     deskripsi: string
   ) => Promise<void>;
+  saveCodeSnippet: (opts: {
+    moduleTitle: string;
+    lang: string;
+    code: string;
+  }) => Promise<void>;
+  deleteFavoriteById: (favoriteId: string) => Promise<void>;
   invalidatePortalData: () => void;
 }
 
@@ -57,6 +68,7 @@ export function PortalProvider({
   initialUser: UserProfile;
   children: React.ReactNode;
 }) {
+  const router = useRouter();
   const { showToast } = useToast();
   const [user] = useState<UserProfile>(initialUser);
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
@@ -68,19 +80,39 @@ export function PortalProvider({
   });
   const [catalogPagination, setCatalogPagination] = useState({
     page: 1,
-    limit: 12,
+    limit: 24,
     total: 0,
     totalPages: 1,
   });
   const [loadingSync, setLoadingSync] = useState(false);
-
-  // Shared Player Modal State
-  const [playerOpen, setPlayerOpen] = useState(false);
-  const [playerModule, setPlayerModule] = useState<ModuleWithLessons | null>(null);
-  const [playerLessonId, setPlayerLessonId] = useState<string | null>(null);
-
-  // Shared Testimoni Modal State
+  const [isLightTheme, setIsLightTheme] = useState(false);
   const [testimoniOpen, setTestimoniOpen] = useState(false);
+  const [lockedModalOpen, setLockedModalOpen] = useState(false);
+
+  // Restore theme preference
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('academy_ai_theme');
+      if (saved === 'light') {
+        document.body.classList.add('light-theme');
+        setIsLightTheme(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    document.body.classList.toggle('light-theme');
+    const lightNow = document.body.classList.contains('light-theme');
+    setIsLightTheme(lightNow);
+    try {
+      localStorage.setItem('academy_ai_theme', lightNow ? 'light' : 'dark');
+    } catch {
+      // ignore
+    }
+    showToast(lightNow ? 'Tema Terang Diaktifkan' : 'Tema Gelap Diaktifkan', 'info');
+  }, [showToast]);
 
   const favoriteTargetIds = useMemo(
     () => new Set(favorites.map((f) => f.targetId)),
@@ -98,7 +130,7 @@ export function PortalProvider({
       const category = opts?.category || 'Semua Modul';
       const search = opts?.search || '';
       const page = opts?.page || 1;
-      const limit = opts?.limit || 12;
+      const limit = opts?.limit || 24;
       const cacheKey = `catalog:${category}:${search}:${page}:${limit}`;
 
       if (!opts?.force) {
@@ -160,6 +192,7 @@ export function PortalProvider({
   }, []);
 
   const fetchFavorites = useCallback(async (force = false): Promise<FavoriteItem[]> => {
+    if (user.isDemo) return [];
     const cacheKey = 'favorites:all';
     if (!force) {
       const cached = appCache.get<FavoriteItem[]>(cacheKey);
@@ -182,7 +215,7 @@ export function PortalProvider({
       console.warn('Gagal memuat favorit:', err);
     }
     return [];
-  }, []);
+  }, [user.isDemo]);
 
   const fetchTestimonials = useCallback(async (force = false): Promise<TestimonialItem[]> => {
     const cacheKey = 'testimonials:approved';
@@ -228,7 +261,6 @@ export function PortalProvider({
     }
   }, [fetchCatalog, fetchDashboard, fetchFavorites, fetchTestimonials]);
 
-  // Initial parallel load on mount
   useEffect(() => {
     void Promise.all([
       fetchCatalog(),
@@ -238,37 +270,69 @@ export function PortalProvider({
     ]);
   }, [fetchCatalog, fetchDashboard, fetchFavorites, fetchTestimonials]);
 
-  const openPlayer = useCallback(
-    (mod: ModuleWithLessons, lessonId?: string) => {
-      if (!mod.materiList || mod.materiList.length === 0) {
-        showToast('Modul ini belum memiliki materi.', 'info');
+  const openModule = useCallback(
+    (moduleId: string, lessonId?: string) => {
+      if (isModuleLockedForDemo(user, moduleId, catalogModules)) {
+        showToast('Modul Terkunci: Harus jadi member resmi untuk membuka materi ini.', 'info');
+        setLockedModalOpen(true);
         return;
       }
-      setPlayerModule(mod);
-      setPlayerLessonId(lessonId || mod.materiList[0].id);
-      setPlayerOpen(true);
+      const query = lessonId ? `?lesson=${encodeURIComponent(lessonId)}` : '';
+      router.push(`/learn/${encodeURIComponent(moduleId)}${query}`);
     },
-    [showToast]
-  );
-
-  const openPlayerById = useCallback(
-    async (moduleId: string, lessonId?: string) => {
-      let target = catalogModules.find((m) => m.id === moduleId);
-      if (!target) {
-        const res = await fetchCatalog({ limit: 50, force: true });
-        target = res?.data.find((m) => m.id === moduleId);
-      }
-      if (!target) {
-        showToast('Modul tidak ditemukan atau belum dipublikasikan.', 'danger');
-        return;
-      }
-      openPlayer(target, lessonId);
-    },
-    [catalogModules, fetchCatalog, openPlayer, showToast]
+    [catalogModules, router, showToast, user]
   );
 
   const toggleLessonComplete = useCallback(
-    async (moduleId: string, lessonId: string) => {
+    async (moduleId: string, lessonId: string): Promise<boolean> => {
+      // Optimistic local toggle untuk Mode Demo Sandbox
+      if (user.isDemo) {
+        let nextStatus = true;
+        setCatalogModules((prev) =>
+          prev.map((m) => {
+            if (m.id !== moduleId) return m;
+            const updatedList = m.materiList.map((l) => {
+              if (l.id !== lessonId) return l;
+              nextStatus = !l.selesai;
+              return { ...l, selesai: nextStatus };
+            });
+            const doneCount = updatedList.filter((l) => l.selesai).length;
+            return {
+              ...m,
+              materiList: updatedList,
+              selesaiMateri: doneCount,
+              persenSelesai:
+                updatedList.length > 0 ? Math.round((doneCount / updatedList.length) * 100) : 0,
+            };
+          })
+        );
+        const todayKey = getJakartaDateString();
+        setDashboard((prev) => {
+          if (!prev) return prev;
+          const totalSelesai = Math.max(0, prev.totalSelesai + (nextStatus ? 1 : -1));
+          const persen =
+            prev.totalMateri > 0 ? Math.round((totalSelesai / prev.totalMateri) * 100) : 0;
+          const nextDates = { ...prev.activeCalendarDates };
+          if (nextStatus) {
+            nextDates[todayKey] = (nextDates[todayKey] || 0) + 1;
+          }
+          return {
+            ...prev,
+            totalSelesai,
+            totalWaktuMenit: Math.max(0, prev.totalWaktuMenit + (nextStatus ? 5 : -5)),
+            persenKelulusan: Math.min(100, persen),
+            activeCalendarDates: nextDates,
+          };
+        });
+        showToast(
+          nextStatus
+            ? 'Progres diperbarui di Mode Demo Sandbox (tidak mengubah data server).'
+            : 'Status materi direset (Mode Demo Sandbox).',
+          'info'
+        );
+        return nextStatus;
+      }
+
       try {
         const res = await fetch('/api/progress/toggle', {
           method: 'POST',
@@ -278,26 +342,10 @@ export function PortalProvider({
         const json = await res.json();
         if (!res.ok || !json.success) {
           showToast(json.message || 'Gagal memperbarui status materi.', 'danger');
-          return;
+          return false;
         }
 
         const newStatus = Boolean(json.selesai);
-
-        // Optimistic UI update pada player & katalog aktif
-        setPlayerModule((prev) => {
-          if (!prev || prev.id !== moduleId) return prev;
-          const updatedList = prev.materiList.map((l) =>
-            l.id === lessonId ? { ...l, selesai: newStatus } : l
-          );
-          const doneCount = updatedList.filter((l) => l.selesai).length;
-          return {
-            ...prev,
-            materiList: updatedList,
-            selesaiMateri: doneCount,
-            persenSelesai:
-              updatedList.length > 0 ? Math.round((doneCount / updatedList.length) * 100) : 0,
-          };
-        });
 
         setCatalogModules((prev) =>
           prev.map((m) => {
@@ -316,21 +364,45 @@ export function PortalProvider({
           })
         );
 
-        showToast(json.message, 'success');
-
-        // Invalidate cache & refresh dashboard + catalog di background
+        showToast(json.message, newStatus ? 'success' : 'info');
         appCache.invalidatePrefix('catalog:');
         appCache.invalidatePrefix('dashboard:');
         void fetchDashboard(true);
+        return newStatus;
       } catch {
         showToast('Gagal terhubung ke server saat memperbarui progres.', 'danger');
+        return false;
       }
     },
-    [fetchDashboard, showToast]
+    [fetchDashboard, showToast, user.isDemo]
   );
 
   const toggleFavorite = useCallback(
     async (tipe: 'Modul' | 'Materi', targetId: string, judul: string, deskripsi: string) => {
+      if (user.isDemo) {
+        setFavorites((prev) => {
+          const exists = prev.some((f) => f.targetId === targetId);
+          if (exists) {
+            showToast('Dihapus dari favorit (Mode Demo Sandbox).', 'info');
+            return prev.filter((f) => f.targetId !== targetId);
+          }
+          showToast('Disimpan ke favorit (Mode Demo Sandbox).', 'info');
+          return [
+            {
+              id: `DEMO-FAV-${Date.now()}`,
+              favoriteCode: 'FAV-DEMO',
+              tipe,
+              targetId,
+              judul,
+              deskripsi,
+              tanggal: getJakartaDateString(),
+            },
+            ...prev,
+          ];
+        });
+        return;
+      }
+
       try {
         const res = await fetch('/api/favorites', {
           method: 'POST',
@@ -354,8 +426,87 @@ export function PortalProvider({
         showToast('Gagal terhubung ke server saat menyimpan favorit.', 'danger');
       }
     },
-    [fetchFavorites, showToast]
+    [fetchFavorites, showToast, user.isDemo]
   );
+
+  const saveCodeSnippet = useCallback(
+    async (opts: { moduleTitle: string; lang: string; code: string }) => {
+      if (user.isDemo) {
+        setFavorites((prev) => [
+          {
+            id: `DEMO-SNP-${Date.now()}`,
+            favoriteCode: 'SNP-DEMO',
+            tipe: 'Snippet',
+            targetId: `DEMO-SNP-${Date.now()}`,
+            judul: `${opts.lang} • ${opts.moduleTitle}`,
+            deskripsi: opts.code,
+            extraMeta: opts,
+            tanggal: getJakartaDateString(),
+          },
+          ...prev,
+        ]);
+        showToast('Snippet kode disimpan di Mode Demo Sandbox!', 'info');
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/favorites', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tipeItem: 'Snippet',
+            judulItem: `${opts.lang} • ${opts.moduleTitle}`,
+            deskripsiSingkat: opts.code,
+            extraMeta: opts,
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+          showToast(json.message || 'Gagal menyimpan snippet kode.', 'danger');
+          return;
+        }
+        showToast(json.message, 'success');
+        appCache.invalidatePrefix('favorites:');
+        void fetchFavorites(true);
+      } catch {
+        showToast('Gagal menyimpan snippet kode.', 'danger');
+      }
+    },
+    [fetchFavorites, showToast, user.isDemo]
+  );
+
+  const deleteFavoriteById = useCallback(
+    async (favoriteId: string) => {
+      if (user.isDemo) {
+        setFavorites((prev) => prev.filter((f) => f.id !== favoriteId));
+        showToast('Item dihapus (Mode Demo Sandbox).', 'info');
+        return;
+      }
+      try {
+        const res = await fetch('/api/favorites', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'delete', favoriteId, tipeItem: 'Snippet' }),
+        });
+        const json = await res.json();
+        if (res.ok && json.success) {
+          showToast(json.message, 'info');
+          appCache.invalidatePrefix('favorites:');
+          void fetchFavorites(true);
+        }
+      } catch {
+        showToast('Gagal menghapus item favorit.', 'danger');
+      }
+    },
+    [fetchFavorites, showToast, user.isDemo]
+  );
+
+  async function handleGoToRegisterFromDemo() {
+    setLockedModalOpen(false);
+    await fetch('/api/auth/logout', { method: 'POST' });
+    router.push('/login?mode=register');
+    router.refresh();
+  }
 
   return (
     <PortalContext.Provider
@@ -369,41 +520,75 @@ export function PortalProvider({
         catalogCategories,
         catalogPagination,
         loadingSync,
+        isLightTheme,
+        toggleTheme,
         fetchCatalog,
         fetchDashboard,
         fetchFavorites,
         fetchTestimonials,
         refreshAll,
-        openPlayer,
-        openPlayerById,
+        openModule,
         openTestimoniModal: () => setTestimoniOpen(true),
+        openLockedModal: () => setLockedModalOpen(true),
         toggleLessonComplete,
         toggleFavorite,
+        saveCodeSnippet,
+        deleteFavoriteById,
         invalidatePortalData,
       }}
     >
       {children}
 
-      <MediaPlayerModal
-        open={playerOpen}
-        module={playerModule}
-        activeLessonId={playerLessonId}
-        favoriteIds={favoriteTargetIds}
-        onSelectLesson={(lessonId) => setPlayerLessonId(lessonId)}
-        onToggleComplete={toggleLessonComplete}
-        onToggleFavorite={toggleFavorite}
-        onClose={() => setPlayerOpen(false)}
-      />
-
       <TestimoniModal
         open={testimoniOpen}
         userName={user.nama}
+        isDemo={Boolean(user.isDemo)}
         onClose={() => setTestimoniOpen(false)}
         onSubmitted={() => {
           appCache.invalidatePrefix('testimonials:');
           void fetchTestimonials(true);
         }}
       />
+
+      {/* Locked Module Dialog (Mode Demo) */}
+      {lockedModalOpen && (
+        <div
+          className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setLockedModalOpen(false);
+          }}
+        >
+          <div className="w-full max-w-[440px] surface-card p-7 text-center animate-fade-in">
+            <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto mb-4">
+              <Lock className="w-7 h-7" />
+            </div>
+            <h3 className="text-[19px] font-extrabold mb-2" style={{ color: 'var(--text-main)' }}>
+              Akses Khusus Member Resmi
+            </h3>
+            <p className="text-[13.5px] leading-relaxed mb-6" style={{ color: 'var(--text-body)' }}>
+              Modul ini berstatus <strong style={{ color: 'var(--text-main)' }}>Terkunci</strong>{' '}
+              pada Mode Demo. Untuk membuka seluruh kurikulum dan materi pembelajaran lengkap, Anda
+              perlu mendaftar sebagai member resmi terlebih dahulu.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => void handleGoToRegisterFromDemo()}
+                className="btn-emerald !py-2.5 !px-5"
+              >
+                Daftar Member Sekarang &gt;
+              </button>
+              <button
+                type="button"
+                onClick={() => setLockedModalOpen(false)}
+                className="btn-outline !py-2.5 !px-4"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </PortalContext.Provider>
   );
 }
