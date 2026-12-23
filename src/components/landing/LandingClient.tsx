@@ -21,7 +21,6 @@ import {
   Moon,
   PlayCircle,
   ShieldCheck,
-  Sparkles,
   Star,
   Sun,
   Terminal,
@@ -38,6 +37,13 @@ interface LandingUserSummary {
   role: 'Admin' | 'Member';
   isDemo: boolean;
 }
+
+const HERO_TYPING_PHRASES = [
+  'Lebih Cepat & Tervalidasi',
+  'Bebas Sitasi Bodong',
+  'Ramah Turnitin & AI Detector',
+  'Siap Bimbingan & Publikasi',
+] as const;
 
 const NAV_ITEMS = [
   { id: 'keunggulan', href: '#keunggulan', label: 'Keunggulan', mobileLabel: 'Keunggulan Kelas' },
@@ -242,7 +248,54 @@ export function LandingClient({
   const [activeStepIdx, setActiveStepIdx] = useState(0);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [demoLoading, setDemoLoading] = useState(false);
+  const [typedText, setTypedText] = useState<string>(HERO_TYPING_PHRASES[0]);
   const navLockRef = useRef<number>(0);
+
+  // Smooth typing effect pada baris aksen Hero (hormat prefers-reduced-motion, zero CLS)
+  useEffect(() => {
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      setTypedText(HERO_TYPING_PHRASES[0]);
+      return;
+    }
+
+    let phraseIdx = 0;
+    let charIdx = HERO_TYPING_PHRASES[0].length;
+    let isDeleting = false;
+    let timerId: ReturnType<typeof setTimeout>;
+
+    const tick = () => {
+      const currentPhrase = HERO_TYPING_PHRASES[phraseIdx];
+      if (!isDeleting) {
+        if (charIdx < currentPhrase.length) {
+          charIdx += 1;
+          setTypedText(currentPhrase.slice(0, charIdx));
+          timerId = setTimeout(tick, 58);
+        } else {
+          isDeleting = true;
+          timerId = setTimeout(tick, 2200);
+        }
+      } else if (charIdx > 0) {
+        charIdx -= 1;
+        setTypedText(currentPhrase.slice(0, charIdx));
+        timerId = setTimeout(tick, 32);
+      } else {
+        isDeleting = false;
+        phraseIdx = (phraseIdx + 1) % HERO_TYPING_PHRASES.length;
+        timerId = setTimeout(tick, 320);
+      }
+    };
+
+    // Mulai siklus hapus-ketik setelah pembaca melihat judul utuh selama 2.2 detik
+    timerId = setTimeout(() => {
+      isDeleting = true;
+      tick();
+    }, 2200);
+
+    return () => clearTimeout(timerId);
+  }, []);
 
   // Sinkronisasi tema gelap/terang dengan Portal LMS
   useEffect(() => {
@@ -360,7 +413,7 @@ export function LandingClient({
   const categoryEntries = useMemo(() => Object.entries(data.categories), [data.categories]);
 
   return (
-    <div ref={containerRef} className="min-h-[100dvh] relative z-[1] overflow-x-clip">
+    <div ref={containerRef} className="min-h-[100dvh] pt-[70px] relative z-[1] overflow-x-clip">
       {/* Ambient Emerald Aurora Orbs */}
       <div
         aria-hidden="true"
@@ -373,9 +426,9 @@ export function LandingClient({
         style={{ background: 'rgba(16, 185, 129, 0.1)', animationDelay: '3s' }}
       />
 
-      {/* Sticky Glass Navbar + Reading Progress Bar */}
+      {/* Fixed Glass Navbar + Reading Progress Bar (Selalu menempel saat scroll di semua browser) */}
       <header
-        className="sticky top-0 z-40 backdrop-blur-xl transition-colors safe-top"
+        className="fixed top-0 left-0 right-0 z-50 backdrop-blur-xl transition-colors safe-top"
         style={{
           background: isLightTheme ? 'rgba(248, 250, 252, 0.86)' : 'rgba(6, 10, 8, 0.82)',
           borderBottom: '1px solid var(--border-color)',
@@ -537,30 +590,21 @@ export function LandingClient({
         <div className="w-full max-w-[1280px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 xl:gap-16 items-center">
           {/* Left Hero Copy */}
           <div className="lg:col-span-6 space-y-6">
-            <div
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11.5px] font-semibold tracking-[0.02em]"
-              style={{
-                background: 'var(--primary-subtle)',
-                border: '1px solid var(--primary-border)',
-                color: 'var(--primary)',
-              }}
-            >
-              <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              <span>Ekosistem Mentoring AI untuk Karya Ilmiah &amp; Riset</span>
-            </div>
-
             <h1
               className="text-[clamp(2rem,4vw,3.25rem)] font-bold leading-[1.1] tracking-[-0.03em] text-balance"
               style={{ color: 'var(--text-main)' }}
             >
-              Selesaikan Skripsi, Tesis, &amp; Jurnal Scopus{' '}
-              <span
-                className="block mt-1 bg-clip-text text-transparent"
-                style={{
-                  backgroundImage: 'linear-gradient(135deg, #00DC82 0%, #34D399 58%, #38BDF8 100%)',
-                }}
-              >
-                Lebih Cepat &amp; Tervalidasi
+              Selesaikan Skripsi, Tesis, &amp; Jurnal Scopus
+              <span className="block mt-1.5 min-h-[1.2em]" aria-live="polite">
+                <span
+                  className="bg-clip-text text-transparent"
+                  style={{
+                    backgroundImage: 'linear-gradient(135deg, #00DC82 0%, #34D399 58%, #38BDF8 100%)',
+                  }}
+                >
+                  {typedText || '\u00A0'}
+                </span>
+                <span className="typing-caret" aria-hidden="true" />
               </span>
             </h1>
 

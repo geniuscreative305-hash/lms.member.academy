@@ -206,4 +206,7 @@ ZONA BAWAH: MASTER CONTEXT & LOGIKA SISTEM TERKINI (LIVING CONTEXT)
   - `v2.3.1`: Polish Layout, Typography & Neon Active Navbar Landing Page:
     * Menghapus kotak floating badge yang sebelumnya menimpa pil metrik di kartu Hero Showcase, menyeimbangkan proporsi Hero 1 layar penuh di desktop (`lg:min-h-[calc(100dvh-70px)]`), dan menambahkan `scroll-mt-24` pada seluruh section anchor.
     * Menyempurnakan tipografi editorial profesional (`clamp` fluid scale, `font-bold`, `tracking-[-0.03em]`, `text-balance`, `max-w-[54ch]`, `text-pretty`) serta efek **Active Neon Emerald Pill** (background + glow border + neon text shadow selaras Dark & Light Mode) pada menu navbar saat diklik maupun saat scroll-spy aktif.
+  - `v2.3.2`: Fix Fixed Navbar, Hapus Eyebrow Pill Hero & Typing Effect Judul Hero:
+    * Memperbaiki navbar yang hilang saat scroll dengan `fixed top-0 left-0 right-0 z-50` (+ `pt-[70px]`) dan mengganti `overflow-x: hidden` → `overflow-x: clip` pada `html, body` di `globals.css`.
+    * Menghapus teks kecil eyebrow pill di atas judul Hero dan menambahkan animasi **Typing Effect** halus ber-kursor neon emerald (zero CLS dengan `min-h-[1.2em]` + dukungan `prefers-reduced-motion`) pada baris aksen judul Hero.
 
