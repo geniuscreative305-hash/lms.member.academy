@@ -203,4 +203,7 @@ ZONA BAWAH: MASTER CONTEXT & LOGIKA SISTEM TERKINI (LIVING CONTEXT)
       - `src/middleware.ts`: fast-path 0ms untuk `/api/*` dan pengunjung publik di `/` tanpa cookie sesi Supabase.
       - `src/lib/cache.ts` & `src/components/ui/Skeletons.tsx`: SWR cache in-memory + `sessionStorage` per user dan Skeleton Shimmer responsif anti-false-empty-state.
     * **Landing Page Modern & Interaktif (`src/components/landing/LandingClient.tsx`):** Desain Dark/Light responsif penuh (Desktop, Android, iOS) selaras topik riil kelas (Skripsi, Tesis/Disertasi Kuantitatif & Kualitatif, Jurnal Scopus, Buku Ajar, Sitasi Mendeley Asli, Parafrase Anti-Turnitin/AI Detector), dilengkapi Scroll Progress Bar, Hero Interactive AI Showcase Tabs, Bento Grid dengan *cursor radial spotlight*, Interactive Curriculum Explorer live Supabase, Alur Belajar 4 Langkah, Testimoni Alumni, FAQ Accordion smooth, serta dukungan `prefers-reduced-motion`.
+  - `v2.3.1`: Polish Layout, Typography & Neon Active Navbar Landing Page:
+    * Menghapus kotak floating badge yang sebelumnya menimpa pil metrik di kartu Hero Showcase, menyeimbangkan proporsi Hero 1 layar penuh di desktop (`lg:min-h-[calc(100dvh-70px)]`), dan menambahkan `scroll-mt-24` pada seluruh section anchor.
+    * Menyempurnakan tipografi editorial profesional (`clamp` fluid scale, `font-bold`, `tracking-[-0.03em]`, `text-balance`, `max-w-[54ch]`, `text-pretty`) serta efek **Active Neon Emerald Pill** (background + glow border + neon text shadow selaras Dark & Light Mode) pada menu navbar saat diklik maupun saat scroll-spy aktif.
 

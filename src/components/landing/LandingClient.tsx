@@ -27,7 +27,6 @@ import {
   Terminal,
   TrendingUp,
   X,
-  Zap,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/lms/BrandLogo';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -39,6 +38,14 @@ interface LandingUserSummary {
   role: 'Admin' | 'Member';
   isDemo: boolean;
 }
+
+const NAV_ITEMS = [
+  { id: 'keunggulan', href: '#keunggulan', label: 'Keunggulan', mobileLabel: 'Keunggulan Kelas' },
+  { id: 'kurikulum', href: '#kurikulum', label: 'Kurikulum', mobileLabel: 'Eksplorasi Kurikulum' },
+  { id: 'alur', href: '#alur', label: 'Alur Belajar', mobileLabel: 'Alur Belajar 4 Langkah' },
+  { id: 'testimoni', href: '#testimoni', label: 'Testimoni', mobileLabel: 'Testimoni Alumni' },
+  { id: 'faq', href: '#faq', label: 'FAQ', mobileLabel: 'Pertanyaan Umum (FAQ)' },
+] as const;
 
 const SHOWCASE_TABS = [
   {
@@ -228,12 +235,14 @@ export function LandingClient({
   const [isLightTheme, setIsLightTheme] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
+  const [activeSection, setActiveSection] = useState<string>('');
   const [activeShowcaseIdx, setActiveShowcaseIdx] = useState(0);
   const [activeCategory, setActiveCategory] = useState('Semua Modul');
   const [showAllModules, setShowAllModules] = useState(false);
   const [activeStepIdx, setActiveStepIdx] = useState(0);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [demoLoading, setDemoLoading] = useState(false);
+  const navLockRef = useRef<number>(0);
 
   // Sinkronisasi tema gelap/terang dengan Portal LMS
   useEffect(() => {
@@ -248,9 +257,11 @@ export function LandingClient({
     }
   }, []);
 
-  // Scroll reading progress bar (smooth RAF-throttled)
+  // Scroll reading progress bar + Scroll-Spy active section sync
   useEffect(() => {
     let rafId = 0;
+    const sectionIds = NAV_ITEMS.map((i) => i.id);
+
     const onScroll = () => {
       if (rafId) return;
       rafId = window.requestAnimationFrame(() => {
@@ -258,6 +269,24 @@ export function LandingClient({
         const docHeight =
           document.documentElement.scrollHeight - document.documentElement.clientHeight;
         setScrollProgress(docHeight > 0 ? Math.min(100, (scrollTop / docHeight) * 100) : 0);
+
+        // Jangan timpa pilihan klik manual selama animasi smooth scroll (~700ms)
+        if (Date.now() > navLockRef.current) {
+          if (scrollTop < 260) {
+            setActiveSection('');
+          } else {
+            let current = '';
+            for (const id of sectionIds) {
+              const el = document.getElementById(id);
+              if (!el) continue;
+              const rect = el.getBoundingClientRect();
+              if (rect.top <= 180) {
+                current = id;
+              }
+            }
+            if (current) setActiveSection(current);
+          }
+        }
         rafId = 0;
       });
     };
@@ -267,6 +296,12 @@ export function LandingClient({
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, []);
+
+  function handleNavClick(id: string) {
+    setActiveSection(id);
+    navLockRef.current = Date.now() + 750;
+    setMobileMenuOpen(false);
+  }
 
   function toggleTheme() {
     document.body.classList.toggle('light-theme');
@@ -351,24 +386,24 @@ export function LandingClient({
             <BrandLogo subtitle="ACADEMIC AI HUB" />
           </Link>
 
-          {/* Desktop Anchor Nav */}
-          <nav className="hidden md:flex items-center gap-1" aria-label="Navigasi Landing Page">
-            {[
-              { href: '#keunggulan', label: 'Keunggulan' },
-              { href: '#kurikulum', label: 'Kurikulum' },
-              { href: '#alur', label: 'Alur Belajar' },
-              { href: '#testimoni', label: 'Testimoni' },
-              { href: '#faq', label: 'FAQ' },
-            ].map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="px-3.5 py-2 rounded-lg text-[13px] font-semibold transition-colors hover:text-[var(--primary)]"
-                style={{ color: 'var(--text-body)' }}
-              >
-                {item.label}
-              </a>
-            ))}
+          {/* Desktop Anchor Nav dengan Neon Active Pill */}
+          <nav className="hidden md:flex items-center gap-1.5" aria-label="Navigasi Landing Page">
+            {NAV_ITEMS.filter(
+              (item) => item.id !== 'testimoni' || data.testimonials.length > 0
+            ).map((item) => {
+              const isActive = activeSection === item.id;
+              return (
+                <a
+                  key={item.id}
+                  href={item.href}
+                  onClick={() => handleNavClick(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`nav-pill-link ${isActive ? 'nav-pill-active' : ''}`}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
           </nav>
 
           {/* Right Actions */}
@@ -436,28 +471,33 @@ export function LandingClient({
               borderTop: '1px solid var(--border-color)',
             }}
           >
-            {[
-              { href: '#keunggulan', label: 'Keunggulan Kelas' },
-              { href: '#kurikulum', label: 'Eksplorasi Kurikulum' },
-              { href: '#alur', label: 'Alur Belajar 4 Langkah' },
-              { href: '#testimoni', label: 'Testimoni Alumni' },
-              { href: '#faq', label: 'Pertanyaan Umum (FAQ)' },
-            ].map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-between px-4 min-h-[44px] rounded-xl text-sm font-semibold"
-                style={{
-                  background: 'var(--bg-card)',
-                  border: '1px solid var(--border-color)',
-                  color: 'var(--text-main)',
-                }}
-              >
-                <span>{item.label}</span>
-                <ArrowRight className="w-4 h-4 opacity-60" />
-              </a>
-            ))}
+            {NAV_ITEMS.filter(
+              (item) => item.id !== 'testimoni' || data.testimonials.length > 0
+            ).map((item) => {
+              const isActive = activeSection === item.id;
+              return (
+                <a
+                  key={item.id}
+                  href={item.href}
+                  onClick={() => handleNavClick(item.id)}
+                  className={`flex items-center justify-between px-4 min-h-[44px] rounded-xl text-sm font-semibold transition-all ${
+                    isActive ? 'nav-pill-active !rounded-xl' : ''
+                  }`}
+                  style={
+                    isActive
+                      ? undefined
+                      : {
+                          background: 'var(--bg-card)',
+                          border: '1px solid var(--border-color)',
+                          color: 'var(--text-main)',
+                        }
+                  }
+                >
+                  <span>{item.mobileLabel}</span>
+                  <ArrowRight className="w-4 h-4 opacity-70" />
+                </a>
+              );
+            })}
             {!activeUser && (
               <div className="grid grid-cols-2 gap-2.5 pt-2">
                 <Link
@@ -493,12 +533,12 @@ export function LandingClient({
       </header>
 
       {/* ==================== HERO SECTION ==================== */}
-      <section className="relative pt-12 pb-16 sm:pt-20 sm:pb-24 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-[1280px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+      <section className="relative pt-12 pb-16 sm:pt-16 sm:pb-20 lg:min-h-[calc(100dvh-70px)] lg:py-16 flex items-center px-4 sm:px-6 lg:px-8">
+        <div className="w-full max-w-[1280px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 xl:gap-16 items-center">
           {/* Left Hero Copy */}
           <div className="lg:col-span-6 space-y-6">
             <div
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold tracking-wide"
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11.5px] font-semibold tracking-[0.02em]"
               style={{
                 background: 'var(--primary-subtle)',
                 border: '1px solid var(--primary-border)',
@@ -510,14 +550,14 @@ export function LandingClient({
             </div>
 
             <h1
-              className="text-[32px] sm:text-[44px] lg:text-[50px] font-extrabold leading-[1.12] tracking-[-0.025em]"
+              className="text-[clamp(2rem,4vw,3.25rem)] font-bold leading-[1.1] tracking-[-0.03em] text-balance"
               style={{ color: 'var(--text-main)' }}
             >
               Selesaikan Skripsi, Tesis, &amp; Jurnal Scopus{' '}
               <span
-                className="bg-clip-text text-transparent"
+                className="block mt-1 bg-clip-text text-transparent"
                 style={{
-                  backgroundImage: 'linear-gradient(135deg, #00DC82 0%, #34D399 55%, #38BDF8 100%)',
+                  backgroundImage: 'linear-gradient(135deg, #00DC82 0%, #34D399 58%, #38BDF8 100%)',
                 }}
               >
                 Lebih Cepat &amp; Tervalidasi
@@ -525,7 +565,7 @@ export function LandingClient({
             </h1>
 
             <p
-              className="text-[15px] sm:text-[16.5px] leading-relaxed max-w-xl"
+              className="text-[15.5px] sm:text-[16.5px] font-normal leading-[1.68] max-w-[54ch] text-pretty"
               style={{ color: 'var(--text-body)' }}
             >
               Akses pustaka prompt terstruktur (GPT &amp; Gemini), alur penulisan BAB 1–5
@@ -536,7 +576,7 @@ export function LandingClient({
             {/* Primary & Secondary CTAs */}
             <div className="flex flex-wrap items-center gap-3 pt-1">
               {activeUser ? (
-                <Link href="/home" className="btn-emerald !py-3.5 !px-6 !text-[14.5px] min-h-[48px]">
+                <Link href="/home" className="btn-emerald !py-3.5 !px-6 !text-[14px] !font-semibold min-h-[48px]">
                   <span>Masuk ke Ruang Belajar ({activeUser.nama})</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
@@ -544,7 +584,7 @@ export function LandingClient({
                 <>
                   <Link
                     href="/login?mode=register"
-                    className="btn-emerald !py-3.5 !px-6 !text-[14.5px] min-h-[48px]"
+                    className="btn-emerald !py-3.5 !px-6 !text-[14px] !font-semibold min-h-[48px]"
                   >
                     <span>Daftar Member Sekarang</span>
                     <ArrowRight className="w-4 h-4" />
@@ -564,49 +604,49 @@ export function LandingClient({
 
             {/* Live Stats Row (Data Riil dari Supabase) */}
             <div
-              className="grid grid-cols-3 gap-3 sm:gap-5 pt-4 border-t"
+              className="grid grid-cols-3 gap-4 sm:gap-6 pt-5 max-w-md border-t"
               style={{ borderColor: 'var(--border-color)' }}
             >
               <div>
                 <div
-                  className="text-[24px] sm:text-[28px] font-extrabold leading-none"
+                  className="text-[24px] sm:text-[28px] font-bold tracking-[-0.02em] leading-none"
                   style={{ color: 'var(--primary)' }}
                 >
                   {data.totalModules}+
                 </div>
-                <div className="text-xs mt-1.5 font-medium" style={{ color: 'var(--text-body)' }}>
+                <div className="text-[12px] mt-1.5 font-medium" style={{ color: 'var(--text-muted)' }}>
                   Modul Kurikulum
                 </div>
               </div>
               <div>
                 <div
-                  className="text-[24px] sm:text-[28px] font-extrabold leading-none"
+                  className="text-[24px] sm:text-[28px] font-bold tracking-[-0.02em] leading-none"
                   style={{ color: 'var(--text-main)' }}
                 >
                   {data.totalLessons}+
                 </div>
-                <div className="text-xs mt-1.5 font-medium" style={{ color: 'var(--text-body)' }}>
+                <div className="text-[12px] mt-1.5 font-medium" style={{ color: 'var(--text-muted)' }}>
                   Materi &amp; Prompt
                 </div>
               </div>
               <div>
                 <div
-                  className="text-[24px] sm:text-[28px] font-extrabold leading-none"
+                  className="text-[24px] sm:text-[28px] font-bold tracking-[-0.02em] leading-none"
                   style={{ color: 'var(--text-main)' }}
                 >
                   {data.totalCategories}
                 </div>
-                <div className="text-xs mt-1.5 font-medium" style={{ color: 'var(--text-body)' }}>
+                <div className="text-[12px] mt-1.5 font-medium" style={{ color: 'var(--text-muted)' }}>
                   Kategori Fokus
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Right: Interactive Academic AI Showcase Card */}
-          <div className="lg:col-span-6 relative">
+          {/* Right: Interactive Academic AI Showcase Card (Bersih tanpa kotak floating overlapping) */}
+          <div className="lg:col-span-6">
             <div
-              className="surface-card p-4 sm:p-6 shadow-[0_24px_60px_rgba(0,0,0,0.45)] relative overflow-hidden"
+              className="surface-card p-5 sm:p-6 shadow-[0_24px_60px_rgba(0,0,0,0.42)] relative overflow-hidden"
               style={{ borderColor: 'var(--primary-border)' }}
             >
               {/* Window Top Bar */}
@@ -614,19 +654,19 @@ export function LandingClient({
                 className="flex items-center justify-between gap-3 pb-3.5 mb-4"
                 style={{ borderBottom: '1px solid var(--border-color)' }}
               >
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-red-400/80" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400/80" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400/80" />
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-2.5 h-2.5 rounded-full bg-red-400/80 shrink-0" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400/80 shrink-0" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400/80 shrink-0" />
                   <span
-                    className="ml-2 text-[11px] font-mono font-semibold truncate"
+                    className="ml-2 text-[11.5px] font-mono font-medium truncate"
                     style={{ color: 'var(--text-muted)' }}
                   >
                     {activeShowcase.command}
                   </span>
                 </div>
                 <span
-                  className="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold uppercase tracking-wider shrink-0"
+                  className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-[0.08em] shrink-0"
                   style={{
                     background: 'var(--primary-subtle)',
                     color: 'var(--primary)',
@@ -645,7 +685,7 @@ export function LandingClient({
                       key={tab.id}
                       type="button"
                       onClick={() => setActiveShowcaseIdx(idx)}
-                      className="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer border"
+                      className="px-3.5 py-1.5 rounded-lg text-[12px] font-semibold whitespace-nowrap transition-all cursor-pointer border"
                       style={
                         isActive
                           ? {
@@ -670,25 +710,25 @@ export function LandingClient({
               <div key={activeShowcase.id} className="space-y-4 animate-fade-in">
                 <div>
                   <div
-                    className="text-[11px] font-bold uppercase tracking-wider mb-1"
+                    className="text-[11px] font-semibold uppercase tracking-[0.1em] mb-1.5"
                     style={{ color: 'var(--primary)' }}
                   >
                     {activeShowcase.badge}
                   </div>
                   <h2
-                    className="text-[17px] sm:text-[19px] font-extrabold leading-snug"
+                    className="text-[17px] sm:text-[18.5px] font-bold tracking-[-0.015em] leading-snug"
                     style={{ color: 'var(--text-main)' }}
                   >
                     {activeShowcase.title}
                   </h2>
-                  <p className="text-[13px] mt-1.5 leading-relaxed" style={{ color: 'var(--text-body)' }}>
+                  <p className="text-[13.5px] mt-1.5 leading-[1.6] text-pretty" style={{ color: 'var(--text-body)' }}>
                     {activeShowcase.description}
                   </p>
                 </div>
 
                 {/* Code / Prompt Terminal Block */}
                 <div
-                  className="rounded-xl p-4 font-mono text-[12px] leading-relaxed overflow-x-auto"
+                  className="rounded-xl p-4 font-mono text-[12px] leading-[1.65] overflow-x-auto"
                   style={{
                     background: isLightTheme ? '#0F172A' : '#050806',
                     border: '1px solid rgba(0, 220, 130, 0.22)',
@@ -698,26 +738,27 @@ export function LandingClient({
                   <pre className="whitespace-pre-wrap break-words m-0">{activeShowcase.snippet}</pre>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
                   <div className="flex flex-wrap items-center gap-2">
                     {activeShowcase.metrics.map((m) => (
                       <span
                         key={m}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold"
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-medium"
                         style={{
                           background: 'var(--bg-surface)',
                           border: '1px solid var(--border-color)',
                           color: 'var(--text-main)',
                         }}
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} />
-                        {m}
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--primary)' }} />
+                        <span>{m}</span>
                       </span>
                     ))}
                   </div>
                   <a
                     href="#kurikulum"
-                    className="text-xs font-bold inline-flex items-center gap-1 hover:underline"
+                    onClick={() => handleNavClick('kurikulum')}
+                    className="text-xs font-semibold inline-flex items-center gap-1 hover:underline shrink-0"
                     style={{ color: 'var(--primary)' }}
                   >
                     <span>Lihat Kurikulum</span>
@@ -726,40 +767,16 @@ export function LandingClient({
                 </div>
               </div>
             </div>
-
-            {/* Subtle Floating Accent Pill (Desktop Only) */}
-            <div
-              className="hidden sm:flex landing-float items-center gap-2.5 px-4 py-2.5 rounded-2xl shadow-xl absolute -bottom-5 -left-4 backdrop-blur-md"
-              style={{
-                background: isLightTheme ? 'rgba(255,255,255,0.96)' : 'rgba(13, 23, 19, 0.96)',
-                border: '1px solid var(--primary-border)',
-              }}
-            >
-              <div
-                className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-                style={{ background: 'var(--primary-subtle)', color: 'var(--primary)' }}
-              >
-                <Zap className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="text-xs font-extrabold" style={{ color: 'var(--text-main)' }}>
-                  1-Klik Salin &amp; Simpan Prompt
-                </div>
-                <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                  Langsung siap dipakai di ChatGPT &amp; Gemini
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       </section>
 
       {/* ==================== BENTO GRID KEUNGGULAN ==================== */}
-      <section id="keunggulan" className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8">
+      <section id="keunggulan" className="scroll-mt-24 py-16 sm:py-24 px-4 sm:px-6 lg:px-8">
         <div className="max-w-[1280px] mx-auto space-y-10">
           <div className="landing-reveal max-w-2xl space-y-3">
             <div
-              className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider"
+              className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10.5px] font-semibold uppercase tracking-[0.12em]"
               style={{
                 background: 'var(--primary-subtle)',
                 border: '1px solid var(--primary-border)',
@@ -769,12 +786,12 @@ export function LandingClient({
               Keunggulan Ekosistem
             </div>
             <h2
-              className="text-[26px] sm:text-[34px] font-extrabold leading-tight"
+              className="text-[clamp(1.6rem,2.8vw,2.2rem)] font-bold tracking-[-0.025em] leading-[1.18] text-balance"
               style={{ color: 'var(--text-main)' }}
             >
               Dirancang Khusus untuk Kualitas Riset &amp; Karya Ilmiah Anda
             </h2>
-            <p className="text-[14.5px] leading-relaxed" style={{ color: 'var(--text-body)' }}>
+            <p className="text-[15px] leading-[1.68] max-w-[58ch] text-pretty" style={{ color: 'var(--text-body)' }}>
               Bukan sekadar kumpulan prompt acak — setiap modul disusun sistematis mengikuti standar
               penulisan akademik, validitas referensi, dan kemudahan praktik langsung.
             </p>
@@ -852,7 +869,7 @@ export function LandingClient({
       {/* ==================== INTERACTIVE CURRICULUM EXPLORER (LIVE SUPABASE) ==================== */}
       <section
         id="kurikulum"
-        className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8"
+        className="scroll-mt-24 py-16 sm:py-24 px-4 sm:px-6 lg:px-8"
         style={{
           background: isLightTheme
             ? 'rgba(15, 23, 42, 0.025)'
@@ -865,7 +882,7 @@ export function LandingClient({
           <div className="landing-reveal flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="max-w-2xl space-y-2.5">
               <div
-                className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider"
+                className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10.5px] font-semibold uppercase tracking-[0.12em]"
                 style={{
                   background: 'var(--primary-subtle)',
                   border: '1px solid var(--primary-border)',
@@ -875,12 +892,12 @@ export function LandingClient({
                 Kurikulum Real-Time ({data.totalModules} Modul • {data.totalLessons} Materi)
               </div>
               <h2
-                className="text-[26px] sm:text-[34px] font-extrabold leading-tight"
+                className="text-[clamp(1.6rem,2.8vw,2.2rem)] font-bold tracking-[-0.025em] leading-[1.18] text-balance"
                 style={{ color: 'var(--text-main)' }}
               >
                 Jelajahi Seluruh Peta Materi Kelas
               </h2>
-              <p className="text-[14px]" style={{ color: 'var(--text-body)' }}>
+              <p className="text-[14.5px] leading-[1.65]" style={{ color: 'var(--text-body)' }}>
                 Daftar modul di bawah ini tersinkron langsung dengan portal LMS Academy AI. Filter
                 berdasarkan fokus kebutuhan riset Anda.
               </p>
@@ -1024,11 +1041,11 @@ export function LandingClient({
       </section>
 
       {/* ==================== ALUR BELAJAR 4 LANGKAH (INTERACTIVE) ==================== */}
-      <section id="alur" className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8">
+      <section id="alur" className="scroll-mt-24 py-16 sm:py-24 px-4 sm:px-6 lg:px-8">
         <div className="max-w-[1280px] mx-auto space-y-10">
           <div className="landing-reveal text-center max-w-2xl mx-auto space-y-3">
             <div
-              className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider"
+              className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10.5px] font-semibold uppercase tracking-[0.12em]"
               style={{
                 background: 'var(--primary-subtle)',
                 border: '1px solid var(--primary-border)',
@@ -1038,12 +1055,12 @@ export function LandingClient({
               Roadmap Terarah
             </div>
             <h2
-              className="text-[26px] sm:text-[34px] font-extrabold leading-tight"
+              className="text-[clamp(1.6rem,2.8vw,2.2rem)] font-bold tracking-[-0.025em] leading-[1.18] text-balance"
               style={{ color: 'var(--text-main)' }}
             >
               4 Langkah Sistematis Menuju Naskah Ilmiah Berkualitas
             </h2>
-            <p className="text-[14px]" style={{ color: 'var(--text-body)' }}>
+            <p className="text-[14.5px] leading-[1.65]" style={{ color: 'var(--text-body)' }}>
               Klik setiap tahap untuk melihat fokus pembelajaran dan luaran konkret yang Anda
               dapatkan di dalam portal.
             </p>
@@ -1183,7 +1200,7 @@ export function LandingClient({
       {data.testimonials.length > 0 && (
         <section
           id="testimoni"
-          className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8"
+          className="scroll-mt-24 py-16 sm:py-24 px-4 sm:px-6 lg:px-8"
           style={{
             borderTop: '1px solid var(--border-color)',
             borderBottom: '1px solid var(--border-color)',
@@ -1192,14 +1209,14 @@ export function LandingClient({
           <div className="max-w-[1280px] mx-auto space-y-10">
             <div className="landing-reveal text-center max-w-2xl mx-auto space-y-3">
               <div
-                className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider"
+                className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10.5px] font-semibold uppercase tracking-[0.12em]"
                 style={{ background: 'rgba(245, 158, 11, 0.14)', color: '#F59E0B' }}
               >
                 <Star className="w-3.5 h-3.5" fill="currentColor" />
                 <span>Cerita Nyata Member</span>
               </div>
               <h2
-                className="text-[26px] sm:text-[34px] font-extrabold leading-tight"
+                className="text-[clamp(1.6rem,2.8vw,2.2rem)] font-bold tracking-[-0.025em] leading-[1.18] text-balance"
                 style={{ color: 'var(--text-main)' }}
               >
                 Apa Kata Peserta Academy AI?
@@ -1265,11 +1282,11 @@ export function LandingClient({
       )}
 
       {/* ==================== FAQ ACCORDION ==================== */}
-      <section id="faq" className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8">
+      <section id="faq" className="scroll-mt-24 py-16 sm:py-24 px-4 sm:px-6 lg:px-8">
         <div className="max-w-[880px] mx-auto space-y-8">
           <div className="landing-reveal text-center space-y-2.5">
             <div
-              className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider"
+              className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10.5px] font-semibold uppercase tracking-[0.12em]"
               style={{
                 background: 'var(--primary-subtle)',
                 border: '1px solid var(--primary-border)',
@@ -1279,7 +1296,7 @@ export function LandingClient({
               Pertanyaan Umum
             </div>
             <h2
-              className="text-[26px] sm:text-[34px] font-extrabold leading-tight"
+              className="text-[clamp(1.6rem,2.8vw,2.2rem)] font-bold tracking-[-0.025em] leading-[1.18] text-balance"
               style={{ color: 'var(--text-main)' }}
             >
               Hal yang Sering Ditanyakan
@@ -1343,7 +1360,7 @@ export function LandingClient({
             }}
           >
             <h2
-              className="text-[26px] sm:text-[36px] font-extrabold leading-tight max-w-2xl mx-auto"
+              className="text-[clamp(1.65rem,3vw,2.35rem)] font-bold tracking-[-0.025em] leading-[1.16] text-balance max-w-2xl mx-auto"
               style={{ color: 'var(--text-main)' }}
             >
               Siap Mengakselerasi Riset &amp; Karya Ilmiah Anda Hari Ini?
