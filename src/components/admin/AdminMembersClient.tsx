@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Download, Search } from 'lucide-react';
+import { appCache } from '@/lib/cache';
 import { useToast } from '@/components/ui/ToastProvider';
 import type { AccountStatus, StudentRecapItem, UserRole } from '@/types/lms';
 
@@ -14,16 +15,37 @@ export function AdminMembersClient({
 }) {
   const { showToast } = useToast();
 
-  const [members, setMembers] = useState<StudentRecapItem[]>([]);
-  const [counts, setCounts] = useState({ all: 0, pending: 0, active: 0 });
+  const [members, setMembers] = useState<StudentRecapItem[]>(() => {
+    const cached = appCache.get<{ data: StudentRecapItem[] }>('admin:members::1');
+    return cached?.data || [];
+  });
+  const [counts, setCounts] = useState(() => {
+    const cached = appCache.get<{ counts?: { all: number; pending: number; active: number } }>(
+      'admin:members::1'
+    );
+    return cached?.counts || { all: 0, pending: 0, active: 0 };
+  });
   const [filter, setFilter] = useState<'' | 'Pending' | 'Active'>('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !appCache.get('admin:members::1'));
 
-  const loadMembers = useCallback(async () => {
-    setLoading(true);
+  const loadMembers = useCallback(async (force = false) => {
+    const cacheKey = `admin:members:${filter}:${search}:${page}`;
+    const cached = appCache.get<{
+      data: StudentRecapItem[];
+      counts?: { all: number; pending: number; active: number };
+      totalPages?: number;
+    }>(cacheKey);
+    if (cached && !force) {
+      setMembers(cached.data);
+      if (cached.counts) setCounts(cached.counts);
+      if (cached.totalPages) setTotalPages(cached.totalPages);
+      setLoading(false);
+    } else if (!cached) {
+      setLoading(true);
+    }
     try {
       const params = new URLSearchParams({
         status: filter,
@@ -34,12 +56,15 @@ export function AdminMembersClient({
       const res = await fetch(`/api/admin/users?${params.toString()}`, { cache: 'no-store' });
       const json = await res.json();
       if (res.ok && json.success) {
-        setMembers((json.data || []) as StudentRecapItem[]);
+        const list = (json.data || []) as StudentRecapItem[];
+        const nextTotalPages = json.pagination?.totalPages || 1;
+        setMembers(list);
         if (json.counts) setCounts(json.counts);
-        setTotalPages(json.pagination?.totalPages || 1);
+        setTotalPages(nextTotalPages);
+        appCache.set(cacheKey, { data: list, counts: json.counts, totalPages: nextTotalPages });
       }
     } catch {
-      showToast('Gagal memuat data member.', 'danger');
+      if (!cached) showToast('Gagal memuat data member.', 'danger');
     } finally {
       setLoading(false);
     }

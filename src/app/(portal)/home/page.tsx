@@ -28,6 +28,7 @@ export default function HomePage() {
     catalogLoading,
     favoriteTargetIds,
     fetchCatalog,
+    prefetchModuleDetail,
     openModule,
     openTestimoniModal,
     toggleFavorite,
@@ -37,31 +38,42 @@ export default function HomePage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isFirstRender = useRef(true);
+
+  // Jika seluruh modul sudah berada di memori (<=50 modul), filter & search berjalan 0ms instan tanpa round-trip API!
+  const canFilterLocally =
+    catalogModules.length > 0 && catalogPagination.total <= catalogModules.length;
 
   useEffect(() => {
-    // Skip redundant fetch pada render pertama jika data awal sudah terhidrasi dari server
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      if (
-        catalogModules.length > 0 &&
-        activeCategory === 'Semua Modul' &&
-        searchTerm === '' &&
-        page === 1
-      ) {
-        return;
-      }
-    }
-
+    if (canFilterLocally) return;
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      void fetchCatalog({ category: activeCategory, search: searchTerm, page, limit: 24 });
+      void fetchCatalog({ category: activeCategory, search: searchTerm, page, limit: 50 });
     }, searchTerm ? 180 : 0);
 
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [activeCategory, searchTerm, page, fetchCatalog]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [canFilterLocally, activeCategory, searchTerm, page, fetchCatalog]);
+
+  const displayedModules = React.useMemo(() => {
+    if (!canFilterLocally) return catalogModules;
+    const q = searchTerm.trim().toLowerCase();
+    return catalogModules.filter((m) => {
+      const catMatch =
+        activeCategory === 'Semua Modul' ||
+        activeCategory === 'Semua' ||
+        m.kategori.toLowerCase() === activeCategory.toLowerCase();
+      if (!catMatch) return false;
+      if (!q) return true;
+      return (
+        m.judul.toLowerCase().includes(q) ||
+        m.deskripsi.toLowerCase().includes(q) ||
+        m.kategori.toLowerCase().includes(q) ||
+        m.moduleCode.toLowerCase().includes(q) ||
+        m.materiList.some((l) => l.judul.toLowerCase().includes(q))
+      );
+    });
+  }, [canFilterLocally, catalogModules, activeCategory, searchTerm]);
 
   // Pada Mode Demo, arahkan Highlight Card ke modul kategori Umum yang terbuka
   const highlightedMod = React.useMemo(() => {
@@ -269,8 +281,8 @@ export default function HomePage() {
             <h2 className="text-[20px] font-extrabold" style={{ color: 'var(--text-main)' }}>
               Katalog Modul Pembelajaran
             </h2>
-            <span className="px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/40 text-sky-400 text-[11px] font-bold">
-              {catalogPagination.total} modul ditampilkan
+            <span className="badge-info px-2.5 py-0.5 rounded-full text-[11px] font-bold">
+              {canFilterLocally ? displayedModules.length : catalogPagination.total} modul ditampilkan
             </span>
           </div>
         </div>
@@ -304,20 +316,7 @@ export default function HomePage() {
                     setActiveCategory(catName);
                     setPage(1);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold border whitespace-nowrap transition-all cursor-pointer"
-                  style={
-                    isActive
-                      ? {
-                          background: 'var(--primary-subtle)',
-                          borderColor: 'var(--primary)',
-                          color: 'var(--primary)',
-                        }
-                      : {
-                          background: 'var(--bg-card)',
-                          borderColor: 'var(--border-color)',
-                          color: 'var(--text-body)',
-                        }
-                  }
+                  className={`filter-pill ${isActive ? 'filter-pill-active' : ''}`}
                 >
                   <span>{catName}</span>
                   <span className="text-[11px] opacity-80">({count})</span>
@@ -327,15 +326,15 @@ export default function HomePage() {
           </div>
         </div>
 
-        {catalogLoading && catalogModules.length === 0 ? (
+        {catalogLoading && displayedModules.length === 0 ? (
           <ModuleGridSkeleton count={6} />
-        ) : catalogModules.length === 0 ? (
+        ) : displayedModules.length === 0 ? (
           <div className="surface-card p-10 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
             Tidak ada modul yang cocok dengan filter atau kata kunci pencarian Anda.
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-            {catalogModules.map((mod, idx) => (
+            {displayedModules.map((mod, idx) => (
               <ModulCard
                 key={mod.id}
                 module={mod}
@@ -343,6 +342,7 @@ export default function HomePage() {
                 isFavorited={favoriteTargetIds.has(mod.id)}
                 isLocked={isModuleLockedForDemo(user, mod.id, catalogModules)}
                 onOpen={openModule}
+                onPrefetch={prefetchModuleDetail}
                 onToggleFavorite={(tipe, targetId, judul, deskripsi) =>
                   void toggleFavorite(tipe, targetId, judul, deskripsi)
                 }
@@ -351,7 +351,7 @@ export default function HomePage() {
           </div>
         )}
 
-        {catalogPagination.totalPages > 1 && (
+        {!canFilterLocally && catalogPagination.totalPages > 1 && (
           <div className="flex items-center justify-center gap-3 pt-2">
             <button
               type="button"

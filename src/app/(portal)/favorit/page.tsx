@@ -47,13 +47,7 @@ export default function FavoritPage() {
   return (
     <div className="animate-fade-in space-y-6">
       <div>
-        <div
-          className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10.5px] font-bold uppercase tracking-wider mb-2"
-          style={{
-            background: 'rgba(245, 158, 11, 0.15)',
-            color: '#F59E0B',
-          }}
-        >
+        <div className="badge-warning inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10.5px] font-bold uppercase tracking-wider mb-2">
           ★ Item Tersimpan
         </div>
         <h1 className="text-[24px] sm:text-[28px] font-extrabold" style={{ color: 'var(--text-main)' }}>
@@ -78,20 +72,7 @@ export default function FavoritPage() {
             key={tab.key}
             type="button"
             onClick={() => setFilterTab(tab.key)}
-            className="px-4 py-1.5 rounded-full text-[12.5px] font-semibold border transition-all cursor-pointer"
-            style={
-              filterTab === tab.key
-                ? {
-                    background: 'var(--primary-subtle)',
-                    borderColor: 'var(--primary)',
-                    color: 'var(--primary)',
-                  }
-                : {
-                    background: 'var(--bg-card)',
-                    borderColor: 'var(--border-color)',
-                    color: 'var(--text-body)',
-                  }
-            }
+            className={`filter-pill ${filterTab === tab.key ? 'filter-pill-active' : ''}`}
           >
             {tab.label}
           </button>
@@ -129,7 +110,7 @@ export default function FavoritPage() {
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-3">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-sky-500/15 text-sky-400 text-[10.5px] font-bold">
+                      <span className="badge-info inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[10.5px] font-bold">
                         <Code2 className="w-3 h-3" />
                         {item.extraMeta?.lang || 'SNIPPET'}
                       </span>

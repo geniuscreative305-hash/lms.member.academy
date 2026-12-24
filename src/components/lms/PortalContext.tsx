@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Lock } from 'lucide-react';
 import { appCache } from '@/lib/cache';
@@ -42,6 +42,7 @@ interface PortalContextValue {
     moduleId: string,
     opts?: { includeDraft?: boolean; force?: boolean }
   ) => Promise<ModuleWithLessons | null>;
+  prefetchModuleDetail: (moduleId: string) => void;
   fetchDashboard: (force?: boolean) => Promise<DashboardData | null>;
   fetchFavorites: (force?: boolean) => Promise<FavoriteItem[]>;
   fetchTestimonials: (force?: boolean) => Promise<TestimonialItem[]>;
@@ -95,7 +96,7 @@ export function PortalProvider({
   const [catalogPagination, setCatalogPagination] = useState(
     initialBootstrap?.catalog.pagination ?? {
       page: 1,
-      limit: 24,
+      limit: 50,
       total: 0,
       totalPages: 1,
     }
@@ -105,12 +106,13 @@ export function PortalProvider({
   const [isLightTheme, setIsLightTheme] = useState(false);
   const [testimoniOpen, setTestimoniOpen] = useState(false);
   const [lockedModalOpen, setLockedModalOpen] = useState(false);
+  const prefetchingRef = useRef<Set<string>>(new Set());
 
   // Seed SWR cache dengan data bootstrap server agar perpindahan menu/filter langsung 0ms
   useEffect(() => {
     appCache.setNamespace(user.isDemo ? `demo:${user.role}` : user.id);
     if (initialBootstrap) {
-      appCache.set('catalog:Semua Modul::1:24', initialBootstrap.catalog);
+      appCache.set('catalog:Semua Modul::1:50', initialBootstrap.catalog);
       appCache.set('dashboard:self', initialBootstrap.dashboard);
       appCache.set('favorites:all', initialBootstrap.favorites);
     }
@@ -157,7 +159,7 @@ export function PortalProvider({
       const category = opts?.category || 'Semua Modul';
       const search = opts?.search || '';
       const page = opts?.page || 1;
-      const limit = opts?.limit || 24;
+      const limit = opts?.limit || 50;
       const cacheKey = `catalog:${category}:${search}:${page}:${limit}`;
 
       if (!opts?.force) {
@@ -240,6 +242,21 @@ export function PortalProvider({
       return null;
     },
     []
+  );
+
+  // Silent hover prefetch: saat pointer hover kartu modul, muat konten lengkap ke cache di background
+  const prefetchModuleDetail = useCallback(
+    (moduleId: string) => {
+      if (!moduleId) return;
+      const cacheKey = `module-full:${moduleId}:pub`;
+      if (appCache.get<ModuleWithLessons>(cacheKey)) return;
+      if (prefetchingRef.current.has(moduleId)) return;
+      prefetchingRef.current.add(moduleId);
+      void loadModuleDetail(moduleId).finally(() => {
+        prefetchingRef.current.delete(moduleId);
+      });
+    },
+    [loadModuleDetail]
   );
 
   const fetchDashboard = useCallback(async (force = false): Promise<DashboardData | null> => {
@@ -603,6 +620,7 @@ export function PortalProvider({
         toggleTheme,
         fetchCatalog,
         loadModuleDetail,
+        prefetchModuleDetail,
         fetchDashboard,
         fetchFavorites,
         fetchTestimonials,

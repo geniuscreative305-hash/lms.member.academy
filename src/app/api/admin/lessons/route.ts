@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache';
 import { NextResponse } from 'next/server';
 import { requireActiveAdmin } from '@/lib/auth';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
@@ -94,6 +95,7 @@ export async function POST(request: Request) {
 
     if (error) throw new Error(error.message);
 
+    revalidateTag('catalog');
     return NextResponse.json({
       success: true,
       id: data.id,
@@ -135,6 +137,7 @@ export async function DELETE(request: Request) {
       await supabase.storage.from('materi-files').remove([lesson.storage_path]);
     }
 
+    revalidateTag('catalog');
     return NextResponse.json({ success: true, message: 'Materi berhasil dihapus.' });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Gagal menghapus materi.';

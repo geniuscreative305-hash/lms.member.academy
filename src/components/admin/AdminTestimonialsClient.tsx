@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Star, Trash2 } from 'lucide-react';
 import { usePortal } from '@/components/lms/PortalContext';
+import { appCache } from '@/lib/cache';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import type { ModerationStatus, TestimonialItem } from '@/types/lms';
@@ -11,21 +12,31 @@ export function AdminTestimonialsClient({ isDemo }: { isDemo: boolean }) {
   const { showToast } = useToast();
   const { refreshAll } = usePortal();
 
-  const [list, setList] = useState<TestimonialItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [list, setList] = useState<TestimonialItem[]>(
+    () => appCache.get<TestimonialItem[]>('admin:testimonials:all') || []
+  );
+  const [loading, setLoading] = useState(() => !appCache.get('admin:testimonials:all'));
   const [deleteTarget, setDeleteTarget] = useState<TestimonialItem | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const loadTestimonials = useCallback(async () => {
-    setLoading(true);
+  const loadTestimonials = useCallback(async (force = false) => {
+    const cached = appCache.get<TestimonialItem[]>('admin:testimonials:all');
+    if (cached && !force) {
+      setList(cached);
+      setLoading(false);
+    } else if (!cached) {
+      setLoading(true);
+    }
     try {
       const res = await fetch('/api/testimonials?scope=all', { cache: 'no-store' });
       const json = await res.json();
       if (res.ok && json.success) {
-        setList((json.data || []) as TestimonialItem[]);
+        const data = (json.data || []) as TestimonialItem[];
+        appCache.set('admin:testimonials:all', data);
+        setList(data);
       }
     } catch {
-      showToast('Gagal memuat daftar testimoni.', 'danger');
+      if (!cached) showToast('Gagal memuat daftar testimoni.', 'danger');
     } finally {
       setLoading(false);
     }

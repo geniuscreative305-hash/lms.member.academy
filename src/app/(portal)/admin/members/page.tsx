@@ -1,20 +1,21 @@
-import React from 'react';
-import { redirect } from 'next/navigation';
-import { requireActiveAdmin } from '@/lib/auth';
+'use client';
+
+import React, { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { usePortal } from '@/components/lms/PortalContext';
 import { AdminMembersClient } from '@/components/admin/AdminMembersClient';
 
-export const dynamic = 'force-dynamic';
+export default function AdminMembersPage() {
+  const { user } = usePortal();
+  const router = useRouter();
 
-export default async function AdminMembersPage() {
-  const auth = await requireActiveAdmin(true);
-  if (!auth.ok) {
-    redirect('/home');
-  }
+  useEffect(() => {
+    if (user.role !== 'Admin') {
+      router.replace('/home');
+    }
+  }, [router, user.role]);
 
-  return (
-    <AdminMembersClient
-      currentAdminId={auth.profile.id}
-      isDemo={Boolean(auth.profile.isDemo)}
-    />
-  );
+  if (user.role !== 'Admin') return null;
+
+  return <AdminMembersClient currentAdminId={user.id} isDemo={Boolean(user.isDemo)} />;
 }

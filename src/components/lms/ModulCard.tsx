@@ -10,6 +10,7 @@ interface ModulCardProps {
   isFavorited: boolean;
   isLocked?: boolean;
   onOpen: (moduleId: string, lessonId?: string) => void;
+  onPrefetch?: (moduleId: string) => void;
   onToggleFavorite: (
     tipe: 'Modul' | 'Materi',
     targetId: string,
@@ -24,13 +25,22 @@ export function ModulCard({
   isFavorited,
   isLocked = false,
   onOpen,
+  onPrefetch,
   onToggleFavorite,
 }: ModulCardProps) {
   const badgeLabel = module.badgeText || `MODUL ${String(index + 1).padStart(2, '0')}`;
   const previewLessons = module.materiList.slice(0, 3);
 
+  function triggerPrefetch() {
+    if (!isLocked && onPrefetch) {
+      onPrefetch(module.id);
+    }
+  }
+
   return (
     <article
+      onMouseEnter={triggerPrefetch}
+      onFocus={triggerPrefetch}
       className={`surface-card surface-card-hover p-5 flex flex-col justify-between gap-4 ${
         isLocked ? 'opacity-80' : ''
       }`}
@@ -39,25 +49,19 @@ export function ModulCard({
         {/* Top Row */}
         <div className="flex items-start justify-between gap-2 mb-3.5">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="px-2 py-0.5 rounded bg-sky-500/15 text-sky-400 text-[10px] font-bold uppercase">
+            <span className="badge-info px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide">
               {badgeLabel}
             </span>
-            <span
-              className="px-2 py-0.5 rounded text-[10px] font-bold"
-              style={{ background: 'var(--primary-subtle)', color: 'var(--primary)' }}
-            >
+            <span className="badge-brand px-2 py-0.5 rounded-md text-[10px] font-bold">
               {module.kategori}
             </span>
             {isLocked && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 text-[10px] font-bold">
+              <span className="badge-warning inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold">
                 <Lock className="w-2.5 h-2.5" />
                 Khusus Member
               </span>
             )}
-            <span
-              className="px-2 py-0.5 rounded text-[10px] font-semibold"
-              style={{ background: 'var(--bg-surface)', color: 'var(--text-body)' }}
-            >
+            <span className="badge-neutral px-2 py-0.5 rounded-md text-[10px] font-semibold">
               {module.selesaiMateri}/{module.totalMateri} Selesai ({module.persenSelesai}%)
             </span>
           </div>

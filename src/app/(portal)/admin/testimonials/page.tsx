@@ -1,15 +1,21 @@
-import React from 'react';
-import { redirect } from 'next/navigation';
-import { requireActiveAdmin } from '@/lib/auth';
+'use client';
+
+import React, { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { usePortal } from '@/components/lms/PortalContext';
 import { AdminTestimonialsClient } from '@/components/admin/AdminTestimonialsClient';
 
-export const dynamic = 'force-dynamic';
+export default function AdminTestimonialsPage() {
+  const { user } = usePortal();
+  const router = useRouter();
 
-export default async function AdminTestimonialsPage() {
-  const auth = await requireActiveAdmin(true);
-  if (!auth.ok) {
-    redirect('/home');
-  }
+  useEffect(() => {
+    if (user.role !== 'Admin') {
+      router.replace('/home');
+    }
+  }, [router, user.role]);
 
-  return <AdminTestimonialsClient isDemo={Boolean(auth.profile.isDemo)} />;
+  if (user.role !== 'Admin') return null;
+
+  return <AdminTestimonialsClient isDemo={Boolean(user.isDemo)} />;
 }

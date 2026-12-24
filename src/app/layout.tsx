@@ -35,8 +35,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id" className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}>
-      <body className="antialiased min-h-[100dvh]">
+    <html lang="id" className={`${plusJakarta.variable} ${jetbrainsMono.variable}`} suppressHydrationWarning>
+      <body className="antialiased min-h-[100dvh]" suppressHydrationWarning>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{if(localStorage.getItem('academy_ai_theme')==='light'){document.body.classList.add('light-theme');}}catch(e){}})();`,
+          }}
+        />
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

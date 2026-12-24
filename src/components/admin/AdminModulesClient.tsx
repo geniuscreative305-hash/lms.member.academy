@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { usePortal } from '@/components/lms/PortalContext';
+import { appCache } from '@/lib/cache';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { RichArticleEditor } from '@/components/admin/RichArticleEditor';
@@ -36,8 +37,10 @@ export function AdminModulesClient({ isDemo }: { isDemo: boolean }) {
   const { showToast } = useToast();
   const { refreshAll, loadModuleDetail } = usePortal();
 
-  const [modules, setModules] = useState<ModuleWithLessons[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [modules, setModules] = useState<ModuleWithLessons[]>(() => {
+    return appCache.get<ModuleWithLessons[]>('admin:modules:list') || [];
+  });
+  const [loading, setLoading] = useState(() => !appCache.get('admin:modules:list'));
   const [loadingModalDetail, setLoadingModalDetail] = useState(false);
 
   // Full-Workspace Modal Tambah/Edit Modul + Split Editor Materi
@@ -59,16 +62,24 @@ export function AdminModulesClient({ isDemo }: { isDemo: boolean }) {
   const [deleteTarget, setDeleteTarget] = useState<ModuleWithLessons | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const loadModules = useCallback(async () => {
-    setLoading(true);
+  const loadModules = useCallback(async (force = false) => {
+    const cached = appCache.get<ModuleWithLessons[]>('admin:modules:list');
+    if (cached && !force) {
+      setModules(cached);
+      setLoading(false);
+    } else if (!cached) {
+      setLoading(true);
+    }
     try {
       const res = await fetch('/api/catalog?includeDraft=true&limit=50', { cache: 'no-store' });
       const json = await res.json();
       if (res.ok && json.success) {
-        setModules((json.data || []) as ModuleWithLessons[]);
+        const list = (json.data || []) as ModuleWithLessons[];
+        appCache.set('admin:modules:list', list);
+        setModules(list);
       }
     } catch {
-      showToast('Gagal memuat daftar modul.', 'danger');
+      if (!cached) showToast('Gagal memuat daftar modul.', 'danger');
     } finally {
       setLoading(false);
     }

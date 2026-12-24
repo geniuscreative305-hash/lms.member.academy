@@ -23,10 +23,7 @@ export default function TestimoniPage() {
     <div className="animate-fade-in space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div
-            className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10.5px] font-bold uppercase tracking-wider mb-2"
-            style={{ background: 'rgba(245, 158, 11, 0.15)', color: '#F59E0B' }}
-          >
+          <div className="badge-warning inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10.5px] font-bold uppercase tracking-wider mb-2">
             ★ Cerita &amp; Prestasi Alumni
           </div>
           <h1 className="text-[24px] sm:text-[28px] font-extrabold" style={{ color: 'var(--text-main)' }}>

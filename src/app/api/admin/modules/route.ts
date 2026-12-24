@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache';
 import { NextResponse } from 'next/server';
 import { requireActiveAdmin } from '@/lib/auth';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
@@ -206,6 +207,7 @@ export async function POST(request: Request) {
       }
     }
 
+    revalidateTag('catalog');
     return NextResponse.json({
       success: true,
       id: moduleId,
@@ -234,6 +236,7 @@ export async function DELETE(request: Request) {
     const { error } = await supabase.from('modules').delete().eq('id', id);
     if (error) throw new Error(error.message);
 
+    revalidateTag('catalog');
     return NextResponse.json({
       success: true,
       message: 'Modul beserta seluruh materinya berhasil dihapus.',

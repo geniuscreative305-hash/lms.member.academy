@@ -91,10 +91,60 @@ interface FavoriteRow {
 }
 
 /**
+ * Cache server-side (60 detik, di-invalidate via revalidateTag('catalog')) untuk metadata publik
+ * tabel modules, lessons (kolom ringan), dan AdminWhatsApp sehingga PortalLayout hanya perlu
+ * query data kecil milik user (learning_progress & favorites).
+ */
+async function fetchSharedSlimCatalogUncached(): Promise<{
+  modules: SlimModuleRow[];
+  lessons: SlimLessonRow[];
+  adminWhatsappSetting: string;
+}> {
+  if (!isSupabaseConfigured() || !isServiceRoleConfigured()) {
+    return { modules: [], lessons: [], adminWhatsappSetting: '' };
+  }
+  const db = createAdminSupabaseClient();
+  const [modulesRes, lessonsRes, settingsRes] = await Promise.all([
+    db
+      .from('modules')
+      .select(
+        'id, module_code, judul, kategori, deskripsi, cover_image, badge_text, total_duration_label, urutan, status'
+      )
+      .eq('status', 'Publish')
+      .order('urutan', { ascending: true })
+      .order('created_at', { ascending: true }),
+    db
+      .from('lessons')
+      .select(
+        'id, lesson_code, module_id, judul, tipe_sumber, url_sumber, storage_path, durasi_menit, duration_label, urutan'
+      )
+      .order('urutan', { ascending: true })
+      .order('created_at', { ascending: true }),
+    db
+      .from('app_settings')
+      .select('setting_key, setting_value')
+      .eq('setting_key', 'AdminWhatsApp')
+      .maybeSingle(),
+  ]);
+
+  return {
+    modules: (modulesRes.data || []) as SlimModuleRow[],
+    lessons: (lessonsRes.data || []) as SlimLessonRow[],
+    adminWhatsappSetting: String(settingsRes.data?.setting_value || '').replace(/[^0-9]/g, ''),
+  };
+}
+
+const getSharedSlimCatalog = unstable_cache(
+  fetchSharedSlimCatalogUncached,
+  ['academy-ai-slim-catalog-v1'],
+  { revalidate: 60, tags: ['catalog'] }
+);
+
+/**
  * Mengambil seluruh data awal Portal LMS dalam 1 siklus paralel server-side.
- * - Menghindari waterfall auth/profile berulang
- * - Hanya menarik kolom ringan (tanpa content/catatan ribuan karakter per lesson)
- * - Menghasilkan initialDashboard + initialCatalog + initialFavorites sekaligus
+ * - Menggunakan shared cached catalog (0ms DB overhead untuk katalog bersama)
+ * - Hanya menarik progress & favorites milik user aktif
+ * - Limit awal 50 agar seluruh 25+ modul langsung siap difilter 0ms di klien
  */
 export async function getPortalBootstrapData(
   profile: UserProfile
@@ -117,7 +167,7 @@ export async function getPortalBootstrapData(
         success: true,
         data: [],
         categories: { 'Semua Modul': 0 },
-        pagination: { page: 1, limit: 24, total: 0, totalPages: 1 },
+        pagination: { page: 1, limit: 50, total: 0, totalPages: 1 },
       },
       favorites: [],
     };
@@ -149,34 +199,41 @@ export async function getPortalBootstrapData(
         .eq('user_id', profile.id)
         .order('created_at', { ascending: false });
 
-  const [modulesRes, lessonsRes, progressRes, favoritesRes, settingsRes] =
-    await Promise.all([
-      db
-        .from('modules')
-        .select(
-          'id, module_code, judul, kategori, deskripsi, cover_image, badge_text, total_duration_label, urutan, status'
-        )
-        .eq('status', 'Publish')
-        .order('urutan', { ascending: true })
-        .order('created_at', { ascending: true }),
-      db
-        .from('lessons')
-        .select(
-          'id, lesson_code, module_id, judul, tipe_sumber, url_sumber, storage_path, durasi_menit, duration_label, urutan'
-        )
-        .order('urutan', { ascending: true })
-        .order('created_at', { ascending: true }),
-      progressPromise,
-      favoritesPromise,
-      db
-        .from('app_settings')
-        .select('setting_key, setting_value')
-        .eq('setting_key', 'AdminWhatsApp')
-        .maybeSingle(),
-    ]);
+  const [sharedCatalog, progressRes, favoritesRes] = await Promise.all([
+    isServiceRoleConfigured()
+      ? getSharedSlimCatalog()
+      : Promise.all([
+          db
+            .from('modules')
+            .select(
+              'id, module_code, judul, kategori, deskripsi, cover_image, badge_text, total_duration_label, urutan, status'
+            )
+            .eq('status', 'Publish')
+            .order('urutan', { ascending: true })
+            .order('created_at', { ascending: true }),
+          db
+            .from('lessons')
+            .select(
+              'id, lesson_code, module_id, judul, tipe_sumber, url_sumber, storage_path, durasi_menit, duration_label, urutan'
+            )
+            .order('urutan', { ascending: true })
+            .order('created_at', { ascending: true }),
+          db
+            .from('app_settings')
+            .select('setting_key, setting_value')
+            .eq('setting_key', 'AdminWhatsApp')
+            .maybeSingle(),
+        ]).then(([m, l, s]) => ({
+          modules: (m.data || []) as SlimModuleRow[],
+          lessons: (l.data || []) as SlimLessonRow[],
+          adminWhatsappSetting: String(s.data?.setting_value || '').replace(/[^0-9]/g, ''),
+        })),
+    progressPromise,
+    favoritesPromise,
+  ]);
 
-  const moduleRows = (modulesRes.data || []) as SlimModuleRow[];
-  const lessonRows = (lessonsRes.data || []) as SlimLessonRow[];
+  const moduleRows = sharedCatalog.modules;
+  const lessonRows = sharedCatalog.lessons;
   const moduleMap = new Map(moduleRows.map((m) => [m.id, m]));
 
   const completedSet = new Set<string>();
@@ -318,11 +375,11 @@ export async function getPortalBootstrapData(
   const persenKelulusan =
     totalMateri > 0 ? Math.round((totalSelesai / totalMateri) * 100) : 0;
 
-  const settingWa = String(settingsRes.data?.setting_value || '').replace(/[^0-9]/g, '');
+  const settingWa = sharedCatalog.adminWhatsappSetting;
   const adminWhatsapp =
     defaultWa && defaultWa !== '6281234567890' ? defaultWa : settingWa || defaultWa;
 
-  const limit = 24;
+  const limit = 50;
   const total = allModulesWithLessons.length;
   const pagedModules = allModulesWithLessons.slice(0, limit);
 
@@ -477,5 +534,5 @@ async function fetchPublicLandingDataUncached(): Promise<PublicLandingData> {
 export const getPublicLandingData = unstable_cache(
   fetchPublicLandingDataUncached,
   ['academy-ai-public-landing-v1'],
-  { revalidate: 60 }
+  { revalidate: 60, tags: ['catalog'] }
 );

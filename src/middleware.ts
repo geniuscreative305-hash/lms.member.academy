@@ -76,6 +76,18 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Fast-path untuk navigasi RSC client-side & prefetch antar-menu portal:
+  // Saat pengguna sudah memiliki cookie sesi Supabase/Demo, hindari network round-trip auth.getUser()
+  // pada setiap klik menu (verifikasi penuh tetap berjalan di document load, Server Layout, & semua API routes).
+  const isRscOrPrefetch =
+    request.headers.get('rsc') === '1' ||
+    request.headers.get('next-router-prefetch') === '1' ||
+    request.nextUrl.searchParams.has('_rsc');
+
+  if (isRscOrPrefetch && (hasSupabaseAuthCookie || hasDemoSession)) {
+    return NextResponse.next();
+  }
+
   let response = NextResponse.next({
     request: {
       headers: request.headers,

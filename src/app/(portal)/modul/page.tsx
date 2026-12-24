@@ -18,6 +18,7 @@ function ModulCatalogContent() {
     catalogLoading,
     favoriteTargetIds,
     fetchCatalog,
+    prefetchModuleDetail,
     openModule,
     toggleFavorite,
   } = usePortal();
@@ -27,7 +28,9 @@ function ModulCatalogContent() {
   const [page, setPage] = useState(1);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isFirstRender = useRef(true);
+
+  const canFilterLocally =
+    catalogModules.length > 0 && catalogPagination.total <= catalogModules.length;
 
   useEffect(() => {
     if (searchParams.get('focus') === 'search' && inputRef.current) {
@@ -37,27 +40,36 @@ function ModulCatalogContent() {
   }, [searchParams]);
 
   useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      if (
-        catalogModules.length > 0 &&
-        activeCategory === 'Semua Modul' &&
-        searchTerm === '' &&
-        page === 1
-      ) {
-        return;
-      }
-    }
-
+    if (canFilterLocally) return;
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      void fetchCatalog({ category: activeCategory, search: searchTerm, page, limit: 24 });
+      void fetchCatalog({ category: activeCategory, search: searchTerm, page, limit: 50 });
     }, searchTerm ? 180 : 0);
 
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [activeCategory, searchTerm, page, fetchCatalog]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [canFilterLocally, activeCategory, searchTerm, page, fetchCatalog]);
+
+  const displayedModules = React.useMemo(() => {
+    if (!canFilterLocally) return catalogModules;
+    const q = searchTerm.trim().toLowerCase();
+    return catalogModules.filter((m) => {
+      const catMatch =
+        activeCategory === 'Semua Modul' ||
+        activeCategory === 'Semua' ||
+        m.kategori.toLowerCase() === activeCategory.toLowerCase();
+      if (!catMatch) return false;
+      if (!q) return true;
+      return (
+        m.judul.toLowerCase().includes(q) ||
+        m.deskripsi.toLowerCase().includes(q) ||
+        m.kategori.toLowerCase().includes(q) ||
+        m.moduleCode.toLowerCase().includes(q) ||
+        m.materiList.some((l) => l.judul.toLowerCase().includes(q))
+      );
+    });
+  }, [canFilterLocally, catalogModules, activeCategory, searchTerm]);
 
   return (
     <div className="animate-fade-in space-y-6">
@@ -110,20 +122,7 @@ function ModulCatalogContent() {
                   setActiveCategory(catName);
                   setPage(1);
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold border whitespace-nowrap transition-all cursor-pointer"
-                style={
-                  isActive
-                    ? {
-                        background: 'var(--primary-subtle)',
-                        borderColor: 'var(--primary)',
-                        color: 'var(--primary)',
-                      }
-                    : {
-                        background: 'var(--bg-card)',
-                        borderColor: 'var(--border-color)',
-                        color: 'var(--text-body)',
-                      }
-                }
+                className={`filter-pill ${isActive ? 'filter-pill-active' : ''}`}
               >
                 <span>{catName}</span>
                 <span className="text-[11px] opacity-80">({count})</span>
@@ -133,15 +132,15 @@ function ModulCatalogContent() {
         </div>
       </div>
 
-      {catalogLoading && catalogModules.length === 0 ? (
+      {catalogLoading && displayedModules.length === 0 ? (
         <ModuleGridSkeleton count={6} />
-      ) : catalogModules.length === 0 ? (
+      ) : displayedModules.length === 0 ? (
         <div className="surface-card p-10 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
           Tidak ada modul yang cocok dengan pencarian Anda.
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {catalogModules.map((mod, idx) => (
+          {displayedModules.map((mod, idx) => (
             <ModulCard
               key={mod.id}
               module={mod}
@@ -149,6 +148,7 @@ function ModulCatalogContent() {
               isFavorited={favoriteTargetIds.has(mod.id)}
               isLocked={isModuleLockedForDemo(user, mod.id, catalogModules)}
               onOpen={openModule}
+              onPrefetch={prefetchModuleDetail}
               onToggleFavorite={(tipe, targetId, judul, deskripsi) =>
                 void toggleFavorite(tipe, targetId, judul, deskripsi)
               }
@@ -157,7 +157,7 @@ function ModulCatalogContent() {
         </div>
       )}
 
-      {catalogPagination.totalPages > 1 && (
+      {!canFilterLocally && catalogPagination.totalPages > 1 && (
         <div className="flex items-center justify-center gap-3 pt-2">
           <button
             type="button"

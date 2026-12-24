@@ -53,12 +53,19 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [pendingPath, setPendingPath] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPendingPath(null);
+  }, [pathname]);
+
+  const effectivePath = pendingPath || pathname;
 
   const allNav = [...MEMBER_NAV, ...ADMIN_NAV];
-  const currentTitle = pathname.startsWith('/learn')
+  const currentTitle = effectivePath.startsWith('/learn')
     ? 'Modul Pembelajaran'
     : allNav.find((item) =>
-        item.href === '/home' ? pathname === '/home' : pathname.startsWith(item.href)
+        item.href === '/home' ? effectivePath === '/home' : effectivePath.startsWith(item.href)
       )?.title || 'Kurikulum';
 
   useEffect(() => {
@@ -135,16 +142,20 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
             const Icon = item.icon;
             const isActive =
               item.href === '/home'
-                ? pathname === '/home'
+                ? effectivePath === '/home'
                 : item.href === '/modul'
-                  ? pathname.startsWith('/modul') || pathname.startsWith('/learn')
-                  : pathname.startsWith(item.href);
+                  ? effectivePath.startsWith('/modul') || effectivePath.startsWith('/learn')
+                  : effectivePath.startsWith(item.href);
 
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={() => setSidebarOpen(false)}
+                prefetch={true}
+                onClick={() => {
+                  setPendingPath(item.href);
+                  setSidebarOpen(false);
+                }}
                 className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13.5px] transition-all border"
                 style={
                   isActive
@@ -177,12 +188,16 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
               </div>
               {ADMIN_NAV.map((item) => {
                 const Icon = item.icon;
-                const isActive = pathname.startsWith(item.href);
+                const isActive = effectivePath.startsWith(item.href);
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={() => setSidebarOpen(false)}
+                    prefetch={true}
+                    onClick={() => {
+                      setPendingPath(item.href);
+                      setSidebarOpen(false);
+                    }}
                     className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13.5px] transition-all border"
                     style={
                       isActive
@@ -431,14 +446,16 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
               const Icon = item.icon;
               const isActive =
                 item.href === '/home'
-                  ? pathname === '/home'
+                  ? effectivePath === '/home'
                   : item.href === '/modul'
-                    ? pathname.startsWith('/modul') || pathname.startsWith('/learn')
-                    : pathname.startsWith(item.href);
+                    ? effectivePath.startsWith('/modul') || effectivePath.startsWith('/learn')
+                    : effectivePath.startsWith(item.href);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={true}
+                  onClick={() => setPendingPath(item.href)}
                   className="flex flex-col items-center justify-center gap-1 min-h-[48px] text-[10.5px] font-semibold transition-colors"
                   style={{ color: isActive ? 'var(--primary)' : 'var(--text-muted)' }}
                 >
